@@ -579,7 +579,7 @@ class Layout {
       this.pdf.x = this.left;
       this.pdf.y = y + h + 4;
     }
-    if (!b.pins) this.runs(b.caption, { size: this.t.size - 1, italic: true, align: 'center', color: INK });
+    if (!b.pins && b.caption) this.runs(b.caption, { size: this.t.size - 1, italic: true, align: 'center', color: INK });
     for (const d of b.details) this.runs(d, { size: this.t.size - 1.5, color: MUTED, align: 'center' });
     if (b.pins?.length) this.legend(b.pins);
     this.pdf.y += 8;

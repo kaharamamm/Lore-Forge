@@ -11,7 +11,7 @@ import { chapterBrief, check, DETAIL_FIELDS, ENTRY_TYPES } from '@lore-forge/cor
 import { loadWorld } from '@lore-forge/core/node';
 import {
   attachPicture, bookOverview, checkBook, createBook, deleteEntry, duplicateBook, editChapter, entryJson, exportBook, findEntry, formatWarning, linkEntries,
-  loadPictureSource, looksOn, mapView, markIntended, patchBook, pictureBrief, readStory, saveEntries, saveMap, storyProposals, writeChapter, type BookPatch,
+  chapterPictureBrief, loadPictureSource, looksOn, mapView, markIntended, patchBook, pictureBrief, placeChapterPicture, readStory, saveEntries, saveMap, storyProposals, writeChapter, type BookPatch,
   type EntryInput,
 } from './books.ts';
 import { guide, INSTRUCTIONS, writeStoryPrompt } from './guide.ts';
@@ -21,7 +21,7 @@ import {
 } from './images.ts';
 import { bundledResources, Library, readManifestInfo, type LibraryOptions } from './library.ts';
 
-export const SERVER_VERSION = '1.5.0';
+export const SERVER_VERSION = '1.7.0';
 
 export interface ServerOptions extends LibraryOptions {
   /** fetch for the image services (tests replace it). */
@@ -432,6 +432,56 @@ export function createServer(opts: ServerOptions = {}): McpServer {
       }
       const saved = await attachPicture(dir, a.entry, brief.view, img.data, img.ext, { tool: `${PROVIDER_INFO[setup.provider].label} ${img.model} via Lore-Forge`, prompt }, brief.look?.id);
       return { saved: saved.file, for: saved.entry ?? 'the book cover', ...(brief.look ? { look: brief.look.name || brief.look.id } : {}), view: brief.view, model: img.model, prompt };
+    } finally {
+      if (timer) clearInterval(timer);
+    }
+  }));
+
+  server.registerTool('illustrate_chapter', {
+    title: 'Put a picture in a chapter',
+    description: 'Put a picture into a chapter\'s text, like an illustration in a printed book: as wide as the text, between two paragraphs, with an optional caption. It is drawn by the user\'s image service from the paragraph it follows: the prompt holds that passage, the visual description of everyone and everything it names (each as they look on the chapter\'s date), the place it happens in and the book\'s artStyle, and tells the service to keep to them. Fill the visual fields of the people and places first (save_entries): the answer lists the ones without a description, whose look the service would make up. Pass prompt to write the picture yourself, or source to use a picture you already have. Takes 10–60 seconds when it draws.',
+    inputSchema: {
+      book: bookRef,
+      chapter: z.union([z.string(), z.number()]).describe('The chapter: its number, title or file.'),
+      after: z.string().optional().describe('A few words copied exactly from the paragraph the picture follows (read_story gives the text). Leave out for a picture that opens the chapter, above its first paragraph.'),
+      caption: z.string().optional().describe('One short line under the picture. Leave out for none.'),
+      with: z.array(z.string()).optional().describe('Entries (names or ids) that are in the scene although that paragraph does not name them: the "she" or "they" of it. They are drawn from their visual description like the named ones.'),
+      without: z.array(z.string()).optional().describe('Entries the paragraph names but the picture should not show: someone only spoken or thought of, a place drawn on a map.'),
+      prompt: z.string().optional().describe('Your own picture description instead of the built one (the book\'s art style is added).'),
+      source: z.string().optional().describe('Use this picture instead of drawing one: a local file path, an http(s) address or a data:image/...;base64 URL.'),
+      shape: z.enum(['landscape', 'square', 'portrait']).optional().describe('Wide (default), square or tall.'),
+    },
+    annotations: { openWorldHint: true },
+  }, async (a, extra) => attempt(async () => {
+    const dir = writable(a.book);
+    const brief = await chapterPictureBrief(dir, a.chapter, a.after, { ...(a.with ? { with: a.with } : {}), ...(a.without ? { without: a.without } : {}) });
+    const shows = { shows: brief.scene.shown.map((e) => e.name), ...(brief.scene.undescribed.length ? { noVisualDescription: brief.scene.undescribed.map((e) => e.name), advice: 'These have no visual description, so the image service made up how they look and will draw them differently next time. Fill their visual fields with save_entries, then make the picture again.' } : {}) };
+    if (a.source?.trim()) {
+      const pic = await loadPictureSource(a.source, fetchFn as typeof fetch);
+      const placed = await placeChapterPicture(dir, brief.chapter.file, brief.at, pic.data, pic.ext, a.caption);
+      return { saved: placed.file, chapter: brief.chapter.title, ...(placed.after ? { after: placed.after } : { opensTheChapter: true }), ...(a.caption?.trim() ? { caption: a.caption.trim() } : {}) };
+    }
+    const setup = imageSetup(lib.dataDir, env);
+    if (!setup) return fail(NO_IMAGE_SETUP);
+    let prompt = a.prompt?.trim() || brief.prompt;
+    const artStyle = brief.world.manifest.artStyle?.trim();
+    if (artStyle && !prompt.toLowerCase().includes(artStyle.toLowerCase())) prompt = `${prompt} Style: ${artStyle}.`;
+    const token = extra._meta?.progressToken;
+    let tick = 0;
+    const timer = token !== undefined ? setInterval(() => void extra.sendNotification({ method: 'notifications/progress', params: { progressToken: token, progress: ++tick, message: 'Drawing the picture...' } }).catch(() => {}), 5000) : undefined;
+    try {
+      let model = await modelFor(setup);
+      let img;
+      try {
+        img = await generateImage({ provider: setup.provider, key: setup.key, model, prompt, aspect: a.shape ?? 'landscape' }, fetchFn);
+      } catch (e) {
+        const msg = (e as Error).message;
+        if (!/model/i.test(msg) || !/not found|does not exist|unknown|invalid|no longer|deprecated|retired|not supported/i.test(msg)) throw e;
+        model = await modelFor({ ...setup, model: '' }, model);
+        img = await generateImage({ provider: setup.provider, key: setup.key, model, prompt, aspect: a.shape ?? 'landscape' }, fetchFn);
+      }
+      const placed = await placeChapterPicture(dir, brief.chapter.file, brief.at, img.data, img.ext, a.caption);
+      return { saved: placed.file, chapter: brief.chapter.title, ...(placed.after ? { after: placed.after } : { opensTheChapter: true }), ...(a.caption?.trim() ? { caption: a.caption.trim() } : {}), ...(a.prompt?.trim() ? {} : shows), model: img.model, prompt };
     } finally {
       if (timer) clearInterval(timer);
     }

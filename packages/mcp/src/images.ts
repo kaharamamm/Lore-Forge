@@ -2,20 +2,26 @@
  * Pictures for entries and covers, made by the image service the user chose in Lore-Forge (Connect AI → Pictures),
  * with the user's own API key: OpenAI, Google Gemini or xAI Grok. The key is kept in <user data>/ai-images.json on
  * the user's computer and only ever sent to that service. Environment variables (OPENAI_API_KEY, GEMINI_API_KEY,
- * XAI_API_KEY) work too, for setups without the app.
+ * XAI_API_KEY) work too, for setups without the app. A fourth service needs no key: ChatGPT (Codex), where the Codex
+ * app on the computer draws on the user's ChatGPT plan (codex-images.ts).
  */
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { drawWithCodex, type CodexLauncher } from './codex-images.ts';
 
-export const IMAGE_PROVIDERS = ['openai', 'gemini', 'xai'] as const;
+export type { CodexLauncher } from './codex-images.ts';
+
+export const IMAGE_PROVIDERS = ['openai', 'gemini', 'xai', 'codex'] as const;
 export type ImageProvider = (typeof IMAGE_PROVIDERS)[number];
 export type Aspect = 'portrait' | 'landscape' | 'square' | 'cover';
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
-export const PROVIDER_INFO: Record<ImageProvider, { label: string; env: readonly string[]; keyPage: string; fallbackModel: string }> = {
+/** `noKey`: the service takes no API key (it runs an app the user is signed in to); `keyPage` then says how to set it up. */
+export const PROVIDER_INFO: Record<ImageProvider, { label: string; env: readonly string[]; keyPage: string; fallbackModel: string; noKey?: boolean }> = {
   openai: { label: 'OpenAI', env: ['OPENAI_API_KEY'], keyPage: 'https://platform.openai.com/api-keys', fallbackModel: 'gpt-image-2' },
   gemini: { label: 'Google Gemini', env: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'], keyPage: 'https://aistudio.google.com/apikey', fallbackModel: 'gemini-2.5-flash-image' },
   xai: { label: 'xAI Grok', env: ['XAI_API_KEY'], keyPage: 'https://console.x.ai', fallbackModel: 'grok-imagine-image' },
+  codex: { label: 'ChatGPT (Codex)', env: [], keyPage: 'https://github.com/openai/codex', fallbackModel: 'image tool', noKey: true },
 };
 
 export const IMAGE_SETTINGS_FILE = 'ai-images.json';
@@ -61,6 +67,11 @@ export function imageSetup(dataDir: string, env: NodeJS.ProcessEnv = process.env
   if (chosen === 'none') return null;
   const order: ImageProvider[] = chosen && IMAGE_PROVIDERS.includes(chosen) ? [chosen] : [...IMAGE_PROVIDERS];
   for (const p of order) {
+    // A service without a key is used only when it was chosen, never found by itself.
+    if (PROVIDER_INFO[p].noKey) {
+      if (chosen === p) return { provider: p, key: '', model: PROVIDER_INFO[p].fallbackModel };
+      continue;
+    }
     const key = s.keys?.[p]?.trim() || fromEnv(p);
     if (key) return { provider: p, key, ...(s.models?.[p] || env['LORE_FORGE_IMAGE_MODEL'] ? { model: s.models?.[p] || env['LORE_FORGE_IMAGE_MODEL'] } : {}) };
   }
@@ -69,7 +80,7 @@ export function imageSetup(dataDir: string, env: NodeJS.ProcessEnv = process.env
 
 /** The message an assistant gets when no image service is set up. */
 export const NO_IMAGE_SETUP =
-  'Pictures are not set up in Lore-Forge yet. Tell the user: open Lore-Forge, click "Connect AI" on the library screen, choose a picture service (OpenAI, Google Gemini or xAI Grok) and paste an API key. Until then, keep writing: fill in each entry\'s "visual" description so pictures can be made later.';
+  'Pictures are not set up in Lore-Forge yet. Tell the user: open Lore-Forge, click "Connect AI" on the library screen, choose a picture service: OpenAI, Google Gemini or xAI Grok with an API key, or ChatGPT (Codex), which draws on a ChatGPT plan without a key. Until then, keep writing: fill in each entry\'s "visual" description so pictures can be made later.';
 
 // ------------------------------------------------------------------------------------------------ models
 
@@ -120,6 +131,7 @@ function errorText(service: string, status: number, body: Record<string, unknown
 
 /** The image models this key can use, newest first is not guaranteed. */
 export async function listImageModels(provider: ImageProvider, key: string, fetchFn: FetchLike = fetch): Promise<string[]> {
+  if (PROVIDER_INFO[provider].noKey) return [];
   const signal = AbortSignal.timeout(30_000);
   if (provider === 'openai') {
     const res = await fetchFn('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${key}` }, signal });
@@ -201,12 +213,16 @@ export interface GenerateRequest {
   model: string;
   prompt: string;
   aspect: Aspect;
+  /** ChatGPT (Codex): how to start Codex; without it, `codex` from the PATH. */
+  codex?: CodexLauncher;
 }
 
 export async function generateImage(r: GenerateRequest, fetchFn: FetchLike = fetch): Promise<GeneratedImage> {
   let data: Uint8Array;
   const service = PROVIDER_INFO[r.provider].label;
-  if (r.provider === 'openai') {
+  if (r.provider === 'codex') {
+    data = await drawWithCodex(r.prompt, r.aspect, r.codex);
+  } else if (r.provider === 'openai') {
     const dalle = /^dall-e/.test(r.model);
     const size = dalle
       ? { portrait: '1024x1792', landscape: '1792x1024', square: '1024x1024', cover: '1024x1792' }[r.aspect]

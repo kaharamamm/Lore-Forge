@@ -3,6 +3,7 @@
  * Lore-Forge's tools, reading their JSON output into the panel's items, and finding the program behind an npm command.
  */
 import { join } from 'node:path';
+import { CODEX_TOOL_TIMEOUT_SEC } from '@lore-forge/mcp/clients';
 import type { AskAbout, AskAgentId, AskItem, AskNote } from '../shared/api.ts';
 
 /** The MCP server's name in both tools' settings, and the prefix of its tools in Claude Code ("mcp__lore-forge__"). */
@@ -23,6 +24,7 @@ export function bookContext(book: { name: string; dir: string; readOnly: boolean
     `Work on that book unless the user names another one: pass book: ${JSON.stringify(book.dir)} to the Lore-Forge tools. You can only use the Lore-Forge tools.`,
     'Call lore_forge_guide once before you add or change anything.',
     'Before you write or change a chapter, call chapter_brief for it. To change part of a chapter, use edit_chapter, so the rest stays exactly as the user wrote it.',
+    'A line like ![caption](images/story/...) in a chapter is a picture: leave such lines as they are, where they are, unless the user asks to move or remove one. To put a picture into a chapter, use illustrate_chapter.',
     style ? `The book's writing style; follow it in everything you write in the book:\n${style}` : '',
     book.readOnly
       ? 'This book is the read-only sample that comes with the app: you can read it and answer questions about it, but not change it. If the user asks for changes, tell them to duplicate the book in the Library first and open the copy.'
@@ -124,7 +126,7 @@ const tomlString = (s: string): string => JSON.stringify(s);
 export function codexArgs(o: { server: ServerLaunch; dir: string; session?: string; caps: CodexCaps }): string[] {
   const s = o.server;
   const env = Object.entries(s.env).map(([k, v]) => `${k}=${tomlString(v)}`).join(', ');
-  const table = `mcp_servers.${SERVER}={command=${tomlString(s.command)}, args=[${s.args.map(tomlString).join(', ')}], env={${env}}, default_tools_approval_mode="approve"}`;
+  const table = `mcp_servers.${SERVER}={command=${tomlString(s.command)}, args=[${s.args.map(tomlString).join(', ')}], env={${env}}, default_tools_approval_mode="approve", tool_timeout_sec=${CODEX_TOOL_TIMEOUT_SEC}}`;
   const common = [
     '--json', '--skip-git-repo-check',
     ...(o.caps.ignoreUserConfig ? ['--ignore-user-config'] : []),

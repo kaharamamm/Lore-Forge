@@ -136,6 +136,15 @@ async function detectCodex(): Promise<Found> {
 
 let found: { at: number; agents: Promise<Map<AskAgentId, Found>> } | null = null;
 
+/**
+ * Codex for the picture service (ChatGPT through Codex, in Connect AI): how to start it, whether it is installed and
+ * whether it is signed in (null: it could not be told).
+ */
+export async function codexForPictures(refresh = false): Promise<{ launcher?: Launcher; installed: boolean; signedIn: boolean | null }> {
+  const f = (await detect(refresh)).get('codex');
+  return { ...(f?.launcher ? { launcher: f.launcher } : {}), installed: !!f?.agent.installed, signedIn: f?.agent.signedIn ?? null };
+}
+
 /** Both tools, looked up again after a minute (or when asked: Check again, a sign-in problem). */
 function detect(refresh = false): Promise<Map<AskAgentId, Found>> {
   if (!found || refresh || Date.now() - found.at > 60_000) {

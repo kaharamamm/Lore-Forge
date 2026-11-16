@@ -1,7 +1,7 @@
 ---
 title: The Hollow of Echoes
 order: 5
-date: 13.03.512
+date: "13.03.512"
 ---
 
 Inside, every sound came back seven times.
@@ -35,6 +35,8 @@ He walked out along the edge of the lake towards the bronze gate. Nobody stopped
 Two of the grey shapes started round the lake. Tobiah picked up a rock. Pip picked up a bigger one. Mr Camel put the key into the lock and turned it, and it did not move.
 
 He did not force it. He had been told not to. He simply let go, and sat down on the wet stone in front of the gate with his long legs folded under him, the way he sat on the roof of the Patient Kettle every morning, and took a breath, and waited.
+
+![Mr Camel sat down in front of the gate, and waited.](images/story/05-the-hollow-of-echoes/waiting-at-the-gate.jpg)
 
 "It does not even work," said Malquor, and laughed, and the laugh came back seven times and sounded less sure of itself each time. "You came all this way to sit on the floor."
 

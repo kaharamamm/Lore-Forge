@@ -13,7 +13,7 @@ import { checkForUpdates, downloadUpdate, installUpdate, setupUpdater, updateSta
 import { cleanOrder, orderShelf, placeAfter, planShelf } from '../shared/library.ts';
 import { FolderWatch, isOwnText, libraryFiles, ownTouch, ownWrite, worldFiles } from './watch.ts';
 import { registerAi } from './ai.ts';
-import { registerAsk } from './ask.ts';
+import { codexForPictures, registerAsk } from './ask.ts';
 import { bookOpened, historyOf, registerHistory } from './book-history.ts';
 import { registerPictures } from './pictures.ts';
 import { BOOK_FILE_EXT, bookFileArgs, openBook, packBook } from './share.ts';
@@ -1118,9 +1118,9 @@ app.whenReady().then(async () => {
     }
   }
   registerIpc();
-  registerAi(defaultWorldsDir);
+  registerAi(defaultWorldsDir, codexForPictures);
   registerHistory(dataDir);
-  registerPictures(() => app.getPath('userData'), (path) => picked.add(path));
+  registerPictures(() => app.getPath('userData'), (path) => picked.add(path), () => win, async () => (await codexForPictures()).launcher);
   registerAsk(defaultWorldsDir, dataDir);
   // The smoke run leaves the spell checker's dictionary of this computer alone.
   if (SMOKE) {

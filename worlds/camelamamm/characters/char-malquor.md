@@ -16,6 +16,13 @@ status: alive
 locations:
   - place: place-camelamamm
     from: "490"
+fields:
+  role: Villain
+  specialPower: Puts a price on anything and finds a buyer
+  courage: 4
+  wits: 9
+  speed: 3
+  playable: false
 relations:
   - type: leader-of
     target: fac-dry-hand

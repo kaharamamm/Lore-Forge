@@ -16,6 +16,13 @@ status: alive
 locations:
   - place: place-camelamamm
     from: "476"
+fields:
+  role: Ruler
+  specialPower: Her word opens every gate in Camelamamm
+  courage: 8
+  wits: 8
+  speed: 5
+  playable: false
 relations:
   - type: rules
     target: place-camelamamm

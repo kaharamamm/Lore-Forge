@@ -51,7 +51,7 @@ test('Codex runs read-only with only the Lore-Forge server (written as TOML), it
   assert.equal(args[args.indexOf('approval_policy="never"') - 1], '-c');
   assert.ok(args.includes('sandbox_mode="read-only"'));
   const table = args.find((a) => a.startsWith('mcp_servers.lore-forge='))!;
-  assert.equal(table, 'mcp_servers.lore-forge={command="C:\\\\Program Files\\\\Lore-Forge\\\\Lore-Forge.exe", args=["C:\\\\Program Files\\\\Lore-Forge\\\\resources\\\\app.asar\\\\dist\\\\cli.cjs", "mcp"], env={ELECTRON_RUN_AS_NODE="1", LORE_FORGE_DATA="C:\\\\Users\\\\Ann\\\\AppData\\\\Roaming\\\\Lore-Forge"}, default_tools_approval_mode="approve"}');
+  assert.equal(table, 'mcp_servers.lore-forge={command="C:\\\\Program Files\\\\Lore-Forge\\\\Lore-Forge.exe", args=["C:\\\\Program Files\\\\Lore-Forge\\\\resources\\\\app.asar\\\\dist\\\\cli.cjs", "mcp"], env={ELECTRON_RUN_AS_NODE="1", LORE_FORGE_DATA="C:\\\\Users\\\\Ann\\\\AppData\\\\Roaming\\\\Lore-Forge"}, default_tools_approval_mode="approve", tool_timeout_sec=300}');
   assert.deepEqual(args.filter((a, i) => args[i - 1] === '--disable'), ['shell_tool', 'apps', 'hooks']);
   const resume = codexArgs({ server, dir: 'C:\\Books\\Camelamamm', session: 'thread-1', caps: c! });
   assert.deepEqual(resume.slice(0, 3), ['exec', 'resume', 'thread-1']);

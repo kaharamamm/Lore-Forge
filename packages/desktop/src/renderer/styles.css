@@ -462,6 +462,12 @@ mark.search-hit { color: var(--text); background: rgb(224 189 106 / 0.26); borde
 .entry-chip:hover { border-color: var(--tc, var(--accent)); }
 .entry-chip .entry-label-name { text-decoration: underline; text-decoration-color: var(--tc); text-underline-offset: 3px; }
 .chip-explicit { border-style: solid; }
+/* An entry with its picture (the Relationships cards): a pill with the portrait and the name, tinted by its type. No
+   line under the name; the picture and the border carry the type. */
+.entry-chip.has-portrait { gap: 0.45rem; padding: 0.15rem 0.75rem 0.15rem 0.2rem; border-color: color-mix(in srgb, var(--tc, var(--border)) 28%, var(--border)); transition: background var(--ease), border-color var(--ease); }
+.entry-chip.has-portrait:hover { background: color-mix(in srgb, var(--tc, var(--accent)) 12%, var(--panel-2)); border-color: color-mix(in srgb, var(--tc, var(--accent)) 70%, var(--border)); }
+.entry-chip.has-portrait .entry-label-name { text-decoration: none; }
+.entry-chip.has-portrait .ended-mark { color: var(--muted); }
 
 /* Prose with auto-linked names: a mirror layer draws highlights behind a transparent textarea.
    Both layers must share font, padding, border and wrapping exactly. */
@@ -840,6 +846,8 @@ mark.mention-ambiguous { box-shadow: inset 0 -2px 0 var(--tc), inset 0 -4px 0 tr
 .rel-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.45rem; min-width: 0; }
 .rel-line > .rel-meta { flex-basis: 100%; }
 .rel-meta { color: var(--muted); font-size: 0.88rem; line-height: 1.3; }
+/* An event's date beside its chip, or under it when the card is narrow: never split from its dot or cut in two. */
+.rel-date { color: var(--muted); font-size: 0.88rem; white-space: nowrap; }
 .missing { color: var(--error); }
 .rel-card h3 { margin-bottom: 0.2rem; }
 .rel-card { border-top: 3px solid var(--border); transition: border-color var(--ease); }
@@ -890,6 +898,9 @@ mark.mention-ambiguous { box-shadow: inset 0 -2px 0 var(--tc), inset 0 -4px 0 tr
 .web-node-sub { font-size: 0.75rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .relation-web .react-flow__minimap { border: 1px solid var(--border); border-radius: 6px; }
 .relation-web .mini { fill: var(--tc, var(--muted)); }
+/* The links in the minimap (web.tsx): thin lines in the colour and dashes of their kind (set with the web's own
+   links below), the same width at any zoom. */
+.relation-web .mini-link { fill: none; stroke: #8b93a7; stroke-width: 1.4; vector-effect: non-scaling-stroke; opacity: 0.9; pointer-events: none; }
 .relation-web .react-flow__controls { box-shadow: var(--shadow); border-radius: 6px; overflow: hidden; }
 .relation-web .react-flow__controls-button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 /* Pan-and-zoom frames (family tree). */
@@ -900,11 +911,11 @@ mark.mention-ambiguous { box-shadow: inset 0 -2px 0 var(--tc), inset 0 -4px 0 tr
 .zoom-controls button { border-radius: 0; padding: 0.25rem 0.55rem; background: var(--panel-2); }
 .node-portrait { overflow: visible; }
 .node-portrait .portrait { pointer-events: none; }
-.web-edge.g-family .edge { stroke: var(--t-character); }
-.web-edge.g-power .edge { stroke: var(--t-faction); stroke-dasharray: 8 3; }
-.web-edge.g-possession .edge { stroke: var(--t-item); stroke-dasharray: 2 3; }
-.web-edge.g-place .edge { stroke: var(--t-place); stroke-dasharray: 6 3 2 3; }
-.web-edge.g-story .edge { stroke: var(--t-event); }
+.web-edge.g-family .edge, .mini-link.g-family { stroke: var(--t-character); }
+.web-edge.g-power .edge, .mini-link.g-power { stroke: var(--t-faction); stroke-dasharray: 8 3; }
+.web-edge.g-possession .edge, .mini-link.g-possession { stroke: var(--t-item); stroke-dasharray: 2 3; }
+.web-edge.g-place .edge, .mini-link.g-place { stroke: var(--t-place); stroke-dasharray: 6 3 2 3; }
+.web-edge.g-story .edge, .mini-link.g-story { stroke: var(--t-event); }
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; padding: 0; margin: 0.5rem 0 0; font-size: 0.88rem; color: var(--muted); }
 .lg { display: inline-block; width: 1.6rem; height: 0; border-top: 2px solid #8b93a7; vertical-align: middle; }
 .lg-sibling { border-top-style: dashed; }
@@ -982,6 +993,11 @@ mark.mention-ambiguous { box-shadow: inset 0 -2px 0 var(--tc), inset 0 -4px 0 tr
 .doc-map-legend li { display: flex; align-items: center; gap: 0.45rem; break-inside: avoid; margin-bottom: 0.3rem; }
 .doc-img-missing { border: 1px dashed #8a8270; padding: 1.2rem; text-align: center; color: #5a554c; }
 .doc-figure figcaption { font-size: 0.85rem; margin-top: 0.3rem; }
+/* A picture in a chapter (a picture line in its text): centred between the paragraphs, as in a printed book, with its
+   caption small and in italics under it. */
+.doc-illustration { margin: 1.1rem 0 1.2rem; text-align: center; }
+.doc-illustration img { margin: 0 auto; max-height: 26rem; }
+.doc-illustration figcaption { font-style: italic; text-align: center; color: #4a4439; margin-top: 0.45rem; }
 .doc-prompt { background: #efe9dc; border-radius: 4px; padding: 0.5rem 0.7rem; margin: 0.6rem 0; }
 .doc-prompt-label { font-weight: 700; margin: 0 0 0.2rem; font-size: 0.85rem; }
 .doc-prompt pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 0.82rem/1.45 'DejaVu Sans Mono', ui-monospace, monospace; }
@@ -1077,10 +1093,16 @@ mark.mention-ambiguous { box-shadow: inset 0 -2px 0 var(--tc), inset 0 -4px 0 tr
 .start-mark { width: 3.2rem; height: 3.2rem; color: var(--gold); flex: none; }
 .start-hero-text { flex: 1; min-width: 0; }
 .start-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
-/* The library search: a gold-rimmed field beside the title; it narrows the shelf as you type. */
+/* The library search: a gold-rimmed field, the first of the actions; it narrows the shelf as you type. The actions
+   take the room beside the name and sit at its right end; the search fills what the buttons leave of that room (from
+   12rem up), so it gives way before a button wraps. When even the narrowest search does not fit, the actions go under
+   the name as one group, the search first: it never stays alone beside the name. */
 .start-hero { flex-wrap: wrap; }
-.start-hero-text { flex-basis: 16rem; }
-.library-search { position: relative; flex: 0 1 clamp(14rem, 24vw, 24rem); min-width: 12rem; display: flex; align-items: center; }
+.start-hero-text { flex: 1 1 auto; }
+.start-actions { flex: 1000 1 auto; justify-content: flex-end; }
+.library-search { position: relative; flex: 1 1 12rem; min-width: 12rem; margin-right: 0.4rem; display: flex; align-items: center; }
+/* A wide window has room to spare: the search stops at 24rem and the rest stays empty beside the name. */
+@media (min-width: 1920px) { .library-search { max-width: 24rem; } }
 .library-search .search-mark { position: absolute; left: 0.8rem; width: 1.1rem; height: 1.1rem; color: var(--gold); pointer-events: none; }
 .library-search input { padding: 0.6rem 2.4rem 0.6rem 2.4rem; border-radius: 999px; border-color: rgb(224 189 106 / 0.45); background: rgb(14 11 8 / 0.75);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 0 1.2rem rgb(224 189 106 / 0.06); }
@@ -1528,6 +1550,45 @@ button.danger:hover { background: var(--error-bg); }
 .prose-fill { flex: 1; min-height: 0; width: 100%; max-width: 48rem; margin: 0 auto; }
 /* Read aloud: the sentence being read, and the bar under the text. */
 .prose-mirror .reading-line { background: var(--gold-glow); box-shadow: 0 0 0 2px var(--gold-glow); border-radius: 3px; }
+/* Pictures in a chapter. In the text a picture is one line (its caption and file), set apart on a quiet band; the
+   pictures themselves show small under the text, each with its caption, and whole in the Story Book. */
+.prose-mirror .picture-line { background: rgb(224 189 106 / 0.1); box-shadow: 0 0 0 3px rgb(224 189 106 / 0.1), -6px 0 0 0 var(--gold-soft); border-radius: 2px; }
+.story-pictures { width: 100%; max-width: 48rem; margin: 0 auto; padding: 0.45rem 0.6rem 0.55rem; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+.story-pictures-title { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.4rem; font: 600 0.85rem/1.3 inherit; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.story-pictures-title .icon { color: var(--gold); }
+.story-pictures-list { list-style: none; display: flex; gap: 0.5rem; margin: 0; padding: 0 0 0.15rem; overflow-x: auto; }
+.story-picture { flex: 0 0 19rem; display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) auto; align-items: center; gap: 0.45rem; padding: 0.3rem; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); }
+.story-picture-thumb { width: 4.6rem; height: 3.4rem; min-height: 0; padding: 0; border: 0; border-radius: 5px; overflow: hidden; background: #14161b; cursor: pointer; }
+.story-picture-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.story-picture-thumb .thumb-empty { height: 100%; padding: 0.2rem; font-size: 0.7rem; }
+.story-picture-thumb:hover { box-shadow: 0 0 0 2px var(--gold-soft); }
+.story-picture-caption { min-width: 0; padding: 0.3rem 0.45rem; font-size: 0.88rem; background: transparent; border-color: transparent; }
+.story-picture-caption:hover { border-color: var(--border); }
+.story-picture-caption:focus { background: var(--bg); border-color: var(--gold-soft); }
+.story-picture-remove { color: var(--muted); }
+.story-picture-remove:hover { color: var(--error); }
+/* The dialog that adds one: where it goes, the picture once it is there, the caption, the prompt and who is in it. */
+.about.chapter-picture { width: min(46rem, 100%); }
+.chapter-picture-where { margin: 0; display: flex; gap: 0.4rem; align-items: flex-start; font-size: 0.9rem; }
+.chapter-picture-where > .icon { flex: none; margin-top: 0.15rem; color: var(--gold); }
+.chapter-picture-where q { color: var(--text); font-style: italic; }
+.chapter-picture-result { margin: 0; display: grid; place-items: center; min-height: 8rem; max-height: 22rem; border: 1px solid var(--gold-soft); border-radius: 8px; overflow: hidden; background: #14161b; }
+.chapter-picture-result img { max-width: 100%; max-height: 22rem; display: block; }
+.chapter-picture-cast { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
+.scene-chip { gap: 0.35rem; }
+/* Each one with a small cross that takes it out of the picture; a list under them puts someone in. */
+.scene-member { display: inline-flex; align-items: center; gap: 0.1rem; }
+.scene-out { width: 1.5rem; height: 1.5rem; min-height: 0; padding: 0; border: 0; border-radius: 50%; color: var(--muted); }
+.scene-out .icon { width: 0.8rem; height: 0.8rem; }
+.scene-out:hover { color: var(--error); }
+.chapter-picture-cast .scene-add { flex: 0 0 15rem; padding-block: 0.3rem; font-size: 0.9rem; }
+.scene-chip > .icon { color: var(--tc); }
+.scene-chip .entry-label-name { text-decoration: none; }
+.scene-chip.is-missing { border-style: dashed; border-color: var(--warning); }
+.scene-chip .scene-chip-mark { color: var(--warning); width: 0.9em; height: 0.9em; }
+.chapter-picture-missing > span { min-width: 0; }
+.chapter-picture-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem 1rem; }
+.chapter-picture-row .field { flex: 0 0 11rem; }
 .read-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.6rem; width: 100%; max-width: 48rem; margin: 0 auto; padding: 0.45rem 0.6rem; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
 .read-bar .read-choices { margin-left: auto; display: inline-flex; gap: 0.4rem; min-width: 0; }
 .read-bar .select { padding: 0.3rem 0.5rem 0.3rem 0.6rem; font-size: 0.88rem; }
@@ -2193,9 +2254,8 @@ summary.release-head:focus-visible { outline: 3px solid var(--accent); outline-o
   .app { grid-template-columns: var(--sidebar-w, 300px) minmax(0, 1fr) minmax(14rem, 18rem); }
   .story { grid-template-columns: minmax(0, 1fr) minmax(14rem, 17rem); }
   :root { --tl-label: 12.5rem; }
-  /* The library header stays one row: a smaller name, a narrower search, tighter buttons. */
+  /* The library header stays one row: a smaller name and tighter buttons (the search gives way by itself). */
   .start-hero h1 { font-size: 2.1rem; }
-  .library-search { flex-basis: clamp(12rem, 19vw, 17rem); }
   .start-actions { gap: 0.45rem; }
   .start-actions > button { padding-inline: 0.65rem; }
   /* Entry tiles keep their one-line names. */

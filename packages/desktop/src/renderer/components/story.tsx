@@ -2,9 +2,10 @@ import { Fragment } from 'preact';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { BookLang } from './cover.tsx';
 import {
-  chapterDate, ENTRY_TYPES, entryIcon, guessEntry, sentences, type Guess, relationLabel, TYPE_ICON, TYPE_SINGULAR, wordCount, WorldIndex,
+  captionPicture, chapterDate, chapterPictures, ENTRY_TYPES, entryIcon, guessEntry, insertPicture, pictureLine, removePicture, sentences, type Guess, relationLabel, TYPE_ICON, TYPE_SINGULAR, wordCount, WorldIndex,
   type Entry, type EntryType, type Proposal, type ProposalFields, type SourceSpan, type StoryAnalysis, type StoryChapter, type Warning, type World,
 } from '@lore-forge/core';
+import { ChapterPictureDialog, ChapterPictures } from './chapter-picture.tsx';
 import { Icon } from './icon.tsx';
 import { Select } from './select.tsx';
 import { kindOf } from './severity.tsx';
@@ -121,6 +122,9 @@ export function StoryView({ world, chapter, analysis, warnings, reveal, actions,
   const bookLang = useContext(BookLang);
   const [pick, setPick] = useState<TextPick | null>(null);
   const [manual, setManual] = useState<{ p: Proposal; mode: 'edit' | 'merge' } | null>(null);
+  // A picture being added: where the caret was (or what was chosen) when Picture… was pressed.
+  const [picturing, setPicturing] = useState<{ start: number; end: number } | null>(null);
+  const pictures = useMemo(() => chapterPictures(chapter?.body ?? ''), [chapter?.body]);
   // The spelling of the word under a right-click, for the menu (main/spelling.ts sends it just after the menu opens):
   // only an answer that came after this menu opened is for it.
   const [spelt, setSpelt] = useState<{ s: Spelling | null; at: number } | null>(null);
@@ -185,6 +189,21 @@ export function StoryView({ world, chapter, analysis, warnings, reveal, actions,
     }
   }
   if (reader.part) marks.push({ start: reader.part.start, end: reader.part.end, cls: 'reading-line', title: '' });
+  // A picture is one line of the text: it is set apart there, and says what it is when pointed at.
+  for (const p of pictures) marks.push({ start: p.start, end: p.end, cls: 'picture-line', title: t('Picture'), detail: p.caption || t('No caption') });
+  const openPicture = (): void => {
+    const box = document.getElementById('story-text') as HTMLTextAreaElement | null;
+    setPick(null);
+    setPicturing({ start: box?.selectionStart ?? chapter.body.length, end: box?.selectionEnd ?? chapter.body.length });
+  };
+  /** The picture goes in as a paragraph of its own, and its line is shown. */
+  const placePicture = (file: string, caption: string): void => {
+    const line = pictureLine(file, caption);
+    const placed = insertPicture(chapter.body, picturing?.end ?? chapter.body.length, line);
+    setPicturing(null);
+    actions.onChange({ ...chapter, body: placed.body });
+    actions.onJump({ chapter: chapter.file, start: placed.caret - line.length, end: placed.caret, quote: line });
+  };
   const words = wordsOf(chapter);
   /** A spelling suggestion takes the place of the misspelled word in the picked text, and the caret goes after it. */
   const fixSpelling = (pk: TextPick, word: string, to: string): void => {
@@ -218,6 +237,7 @@ export function StoryView({ world, chapter, analysis, warnings, reveal, actions,
           <div class="story-tools">
             <button type="button" class="ghost small story-replace" onClick={onReplace} title={t('Find a word or phrase in every chapter and replace it (Ctrl+Shift+H)')}><Icon name="magnifying-glass" /> {t('Replace…')}</button>
             <button type="button" class="ghost small story-ask" onClick={() => onAsk(chosenText())} title={t('Ask AI about this chapter, or about the text you chose in it')}><Icon name="magic-lamp" /> {t('Ask AI')}</button>
+            <button type="button" class="ghost small story-picture-add" onClick={openPicture} title={t('Put a picture into the chapter where the caret is: a file of your own, or one the AI draws from this part of the story')}><Icon name="photo-camera" /> {t('Picture…')}</button>
             <button type="button" class="ghost small story-read" aria-pressed={!!reader.part} disabled={!reader.available && !reader.part} onClick={() => (reader.part ? reader.stop() : startReading())}
               title={reader.available ? t('Read this chapter aloud from the caret, or the part you chose. The voices work without the internet.') : `${t('This computer has no voices for reading aloud.')} ${addVoicesHint()}`}>
               <Icon name="speaker" /> {reader.part ? t('Stop reading') : t('Read aloud')}
@@ -227,6 +247,11 @@ export function StoryView({ world, chapter, analysis, warnings, reveal, actions,
         <ProseEditor id="story-text" world={world} value={chapter.body} fill marks={marks} reveal={reveal} label={chapter.title ? t('Text of {title}', { title: chapter.title }) : t('Text of this chapter')}
           onInput={(body) => actions.onChange({ ...chapter, body })} onOpen={actions.onOpen} onPick={onPick} />
         {reader.bar}
+        <ChapterPictures pictures={pictures}
+          onShow={(p) => actions.onJump({ chapter: chapter.file, start: p.start, end: p.end, quote: chapter.body.slice(p.start, p.end) })}
+          onCaption={(p, caption) => actions.onChange({ ...chapter, body: captionPicture(chapter.body, p, caption) })}
+          onRemove={(p) => actions.onChange({ ...chapter, body: removePicture(chapter.body, p) })} />
+        {picturing && <ChapterPictureDialog world={world} chapter={chapter} at={picturing} onOpen={actions.onOpen} onPlace={placePicture} onClose={() => setPicturing(null)} />}
         {pick && (guess || pick.passage) && (
           <PickMenu pick={pick} guess={guess} onClose={() => setPick(null)}
             spelling={pick.how === 'menu' && spelling && pick.text.includes(spelling.word) ? spelling : null}

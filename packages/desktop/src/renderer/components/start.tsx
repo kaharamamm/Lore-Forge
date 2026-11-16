@@ -1052,13 +1052,14 @@ export function StartScreen({ onOpen, error, onTour, highlight = null }: { onOpe
         <div class="start-hero-text">
           <h1>Lore-Forge</h1>
         </div>
-        <div class="library-search" role="search">
-          <Icon name="magnifying-glass" class="search-mark" />
-          <input ref={search} type="search" value={query} placeholder={t('Search books...')} aria-label={t('Search books')} aria-keyshortcuts="Control+F /" aria-controls="library-shelf"
-            onInput={(e) => setSearch(e.currentTarget.value)} onKeyDown={onSearchKey} />
-          {query && <button type="button" class="ghost icon-only search-clear" onClick={() => { setSearch(''); search.current?.focus(); }} aria-label={t('Clear search')} title={t('Clear search (Esc)')}><Icon name="cancel" /></button>}
-        </div>
+        {/* The search is one of the actions: when the window is too narrow for one row, it goes under the name with the buttons. */}
         <div class="start-actions">
+          <div class="library-search" role="search">
+            <Icon name="magnifying-glass" class="search-mark" />
+            <input ref={search} type="search" value={query} placeholder={t('Search books...')} aria-label={t('Search books')} aria-keyshortcuts="Control+F /" aria-controls="library-shelf"
+              onInput={(e) => setSearch(e.currentTarget.value)} onKeyDown={onSearchKey} />
+            {query && <button type="button" class="ghost icon-only search-clear" onClick={() => { setSearch(''); search.current?.focus(); }} aria-label={t('Clear search')} title={t('Clear search (Esc)')}><Icon name="cancel" /></button>}
+          </div>
           <button type="button" class="ghost" onClick={() => void openFolder()}><Icon name="open-folder" /> {t('Open a world folder…')}</button>
           <button type="button" class="ghost start-open-file" onClick={() => void openBookFile()} disabled={unpacking} title={t('Open a book someone shared as one file (.loreforge): it goes on your shelf')}><Icon name="box-unpacking" /> {unpacking ? t('Opening…') : t('Open a book file…')}</button>
           <button type="button" class="ghost start-tour" onClick={onTour} title={t('A short guided tour of Lore-Forge, using the sample world')}><Icon name="direction-signs" /> {t('Take the tour')}</button>

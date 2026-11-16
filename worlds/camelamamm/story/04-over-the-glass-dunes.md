@@ -1,7 +1,7 @@
 ---
 title: Over the Glass Dunes
 order: 4
-date: 11.03.512
+date: "11.03.512"
 ---
 
 Tobiah's skiff was called the Grumbling Gull, and it had earned the name.
@@ -43,6 +43,8 @@ Under the roar of the storm, under the ringing of the glass, so faint that he wo
 Tobiah swore, and hauled on the tiller, and the Gull swung left with a scream of runners and plunged down into a hollow that none of them could see. For one long moment they were falling. Then the runners hit something smooth and the whole skiff spun round twice and slid to a stop, and the storm went on roaring over their heads, high above them, while they sat in a deep, still bowl of sand at the bottom of the dunes with the light flickering green above them like the surface of a pool seen from underneath.
 
 Pip lifted her head out of Mr Camel's coat. Her ears were full of glitter.
+
+![Down into the hollow, with the storm of glass overhead.](images/story/04-over-the-glass-dunes/into-the-hollow.jpg)
 
 "You were slow," she said shakily. "You were really, really slow."
 

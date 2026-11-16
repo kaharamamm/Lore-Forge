@@ -75,9 +75,12 @@ The assistant can make a picture for every character, place, faction, item and e
 | **Google Gemini** | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | the newest Gemini image model |
 | **xAI Grok** | [console.x.ai](https://console.x.ai) | the newest Grok Imagine image model |
 
+| **ChatGPT (Codex)** | no key: a ChatGPT plan and the [Codex app](https://github.com/openai/codex) on this computer, signed in (`codex login`) | Codex's own image tool |
+
 In **Connect AI → Pictures**, choose the service, paste the key and choose **Check and save**. Lore-Forge checks the key with the service, finds the newest image model it can use and saves both. **Check and save** again later looks for a newer model; if the saved model is retired, Lore-Forge finds a new one by itself. **Delete the saved key** removes the key from this computer, and **None** turns pictures off.
 
 - The service bills each picture to your account. It usually costs a few cents.
+- **ChatGPT (Codex)** has no key and no bill per picture: Lore-Forge starts Codex in an empty temporary folder, gives it the picture prompt and takes the picture it draws. Codex may write only in that folder. A picture takes one to two minutes and counts against your plan's Codex usage. **Check and save** looks whether Codex is installed and signed in.
 - The prompt is built from the entry's visual description and summary and the book's **art style** (`artStyle` in `world.json`), so all pictures in a book look alike. Portraits are tall, places and events wide, and the cover is book-shaped. The cover prompt asks for no lettering, since Lore-Forge sets the title.
 - A picture is saved as `images/<entry-id>/<view>.png` (or `.jpg`/`.webp`), with its provenance (the service, the model, the prompt and the date), and becomes the entry's card picture unless one was chosen. The cover goes to `images/cover-*.png`.
 - Without a picture service, the assistant still fills in the visual descriptions. The World Codex prints them as art briefs. It can also attach pictures it already has, from a file, a web address or a `data:` URL.
@@ -99,6 +102,7 @@ The server gives the assistant these tools. Most apps show them under **lore-for
 | `story_proposals` | What the chapters mention that the book does not have yet: add it or ignore it |
 | `check_book`, `mark_intended` | The consistency rules the app runs; keep a contradiction on purpose with a note |
 | `create_image`, `add_image` | Make a picture with your service, or attach one, for an entry, one of its looks, or the cover |
+| `illustrate_chapter` | Put a picture into a chapter's text, between two paragraphs, with an optional caption: drawn by your service from the paragraph it follows, with the visual description of everyone and everything that paragraph names (as they look on the chapter's date), the place it happens in and the book's picture style; or a picture you give. `with` adds who is in the scene without being named there, `without` takes out who is only spoken of. The answer names who it shows and who had no visual description |
 | `save_map`, `get_map` | Add, rename or remove a map of the world (from a picture file, a web address or a picture the book has); look at a map with its pins and the places not on it yet. Places are pinned with `save_entries` (a place's `pins`) |
 | `export_book` | The Story Book (PDF, Word or EPUB e-book) or the World Codex (PDF), to the book's `exports/` folder or a path you give |
 
@@ -117,7 +121,7 @@ To change a book you already have, name it: *"Add a chapter to Camelamamm where 
 
 - The server runs on your computer, started by your AI app. It reads and writes only your books (the worlds folder and the worlds you opened) and Lore-Forge's own settings.
 - What you ask and what the assistant reads (your book's text, to write and check it) go to your AI app's service, as in any chat with that app. Lore-Forge sends nothing there itself.
-- Picture prompts go to the picture service you chose, with your key. Nothing else leaves your computer.
+- Picture prompts go to the picture service you chose, with your key (with ChatGPT (Codex): to OpenAI through the Codex app, under your ChatGPT sign-in). Nothing else leaves your computer.
 - The keys are saved on this computer in `<user data>/ai-images.json` (readable only by your user account on macOS and Linux). The Connect AI window shows only their last four characters. `<user data>` is the folder listed under [App settings and storage](USER-GUIDE.md#app-settings-and-storage).
 
 ## Settings for advanced use

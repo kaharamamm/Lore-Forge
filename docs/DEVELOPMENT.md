@@ -39,6 +39,7 @@ packages/
       world-index.ts           ids, names, aliases and links across a world
       engine.ts, rules/        rule engine; one file per rule family, builtinRules in rules/index.ts
       story.ts, extract.ts     story chapters and the proposal extractor
+      story-pictures.ts        pictures in a chapter: the picture line, and the text without them for prose readers
       story-check.ts           live checks of what the story says
       relation-kinds.ts        which relation types fit which entry types
       entry-icons.ts           default pictures, race icons, suggestion icons
@@ -59,6 +60,8 @@ packages/
     src/images.ts              OpenAI, Gemini and xAI image generation, model choice, ai-images.json
     src/library.ts             the shelf as the app sees it: user-data folder, worlds folder, sample
     src/clients.ts             Claude Desktop, Claude Code, Codex and Cursor settings (Connect AI)
+    src/images.ts              the picture services: OpenAI, Gemini and Grok by key, ChatGPT through Codex without one
+    src/codex-images.ts        a picture drawn by `codex exec` on the user's ChatGPT plan
   cli/
     src/main.ts                lore check / export / codex / book / duplicate / mcp
   desktop/
@@ -142,7 +145,7 @@ LORE_FORGE_ASK_SCRIPT=$PWD/my-fake-claude.cjs npx electron packages/desktop
 
 ### Pictures without a picture service
 
-`LORE_FORGE_PICTURE_FILE` points **Make a picture** and **Draw one with AI…** (a new map) at a picture file instead of a service: the app "draws" by copying it, after `LORE_FORGE_PICTURE_DELAY` milliseconds. Nothing is sent anywhere and no key is used.
+`LORE_FORGE_PICTURE_FILE` points **Make a picture**, **Draw one with AI…** (a new map) and **Picture…** in the Story at a picture file instead of a service: the app "draws" by copying it, after `LORE_FORGE_PICTURE_DELAY` milliseconds. Nothing is sent anywhere and no key is used.
 
 ### Icons
 
@@ -181,13 +184,15 @@ Write what changed under `## [Unreleased]` in `CHANGELOG.md` and `CHANGELOG.tr.m
 2. turns `## [Unreleased]` into `## [X.Y.Z] - <date>` in both changelogs, with the compare link (`scripts/stamp-changelog.mjs`; it stops when there are no notes for the version), then runs the typecheck and the tests;
 3. commits the two changelogs to the branch as whoever ran the workflow (`Changelog for X.Y.Z`) and builds from that commit; pull afterwards, before you push again;
 4. builds the Windows installer, the `.deb` and AppImage, and the macOS disk images and zips on GitHub's machines, passing the version to electron-builder (`-c.extraMetadata.version`), so no `package.json` is bumped by hand;
-5. creates the tag on that commit and the release, with that version's changelog section as its notes, the versioned files, their `.blockmap`s and `latest.yml`, `latest-linux.yml`, `latest-mac.yml` (which the app's updater reads), plus copies under stable names: `Lore-Forge-Setup-x64.exe`, `Lore-Forge-amd64.deb`, `Lore-Forge-x86_64.AppImage`, `Lore-Forge-mac-arm64.dmg`, `Lore-Forge-mac-x64.dmg`. Links of the form `https://github.com/kaharamamm/Lore-Forge/releases/latest/download/<stable name>` always fetch the newest version.
+5. creates the tag on that commit and the release, with that version's changelog section as its notes, the versioned files, their `.blockmap`s and `latest.yml`, `latest-linux.yml`, `latest-mac.yml` (which the app's updater reads; `scripts/update-feeds.mjs` writes them, pointed at the stable names), plus copies under stable names: `Lore-Forge-Setup-x64.exe`, `Lore-Forge-amd64.deb`, `Lore-Forge-x86_64.AppImage`, `Lore-Forge-mac-arm64.dmg`, `Lore-Forge-mac-x64.dmg`. Links of the form `https://github.com/kaharamamm/Lore-Forge/releases/latest/download/<stable name>` always fetch the newest version.
 
 It only uses the workflow's own `GITHUB_TOKEN` (`contents: write`). The version the app shows (About, Updates, the credit lines of the exports) comes from the build: `APP_VERSION` in the workflow, else the newest `vX.Y.Z` tag of the checkout (`packages/desktop/build.mjs`), so nothing is edited by hand for a release.
 
 ### Self-update
 
 `packages/desktop/src/main/updater.ts` uses electron-updater with the GitHub provider (the `publish` block in `electron-builder.yml`). The states and the version logic are in `src/shared/update-state.ts` with unit tests. It is off when running from source, in the smoke test and with `LORE_FORGE_NO_UPDATE=1`. To try it locally, serve a folder with a newer build and its `latest-linux.yml` and start an installed build with `LORE_FORGE_UPDATE_URL=http://localhost:8000/`; `LORE_FORGE_UPDATE_SUDO=sudo` replaces the `pkexec` prompt of the `.deb` install (for a terminal without a desktop).
+
+A feed must list every package an installed build updates itself from: `latest-linux.yml` names the AppImage and the `.deb`. The `.deb` build asks electron-updater for a file ending in `.deb`; the 1.1.0 and 1.2.0 feeds named only the AppImage, and its download failed with "Cannot read properties of undefined (reading 'info')". `packages/desktop/test/update-feeds.test.ts` runs electron-updater's own choice of file against the feed, so a feed that leaves a package out fails the tests.
 
 ### The MCP server
 

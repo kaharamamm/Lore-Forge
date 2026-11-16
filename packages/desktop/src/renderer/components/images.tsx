@@ -8,6 +8,7 @@ import { ListText, TextField } from './fields.tsx';
 import { Icon } from './icon.tsx';
 import { ModelPanel } from './models.tsx';
 import { Select } from './select.tsx';
+import { drawingNote, PictureServiceLine } from './picture-service.tsx';
 
 const message = (e: unknown): string => ((e as Error)?.message ?? String(e)).replace(/^Error invoking remote method '\w+': (Error: )?/, '');
 
@@ -73,12 +74,8 @@ function MakePicture({ world, entry, look, views, view: first, onMake, onClose }
             {edited && <button type="button" class="link" onClick={() => { setPrompt(promptFor(world, entry, view, look)); setEdited(false); }}>{t('Build it again')}</button>}
           </span>
         </div>
-        {service === undefined ? null : service ? (
-          <p class="muted make-picture-service"><Icon name="info" /> {service.model ? t('{service} draws it with {model}, billed to your key.', { service: service.service, model: service.model }) : t('{service} draws it, billed to your key.', { service: service.service })}</p>
-        ) : (
-          <p class="make-picture-service is-off"><Icon name="hazard-sign" /> {t('No picture service is set up. In the library, open Connect AI and add a key under Pictures.')}</p>
-        )}
-        {busy && <p class="make-picture-busy" role="status"><Icon name="cycle" class="ask-spin" /> {t('Drawing. This usually takes 10 to 60 seconds.')}</p>}
+        <PictureServiceLine service={service} />
+        {busy && <p class="make-picture-busy" role="status"><Icon name="cycle" class="ask-spin" /> {drawingNote(service)}</p>}
         {problem && <p class="error-line" role="alert"><Icon name="cancel" /> {problem}</p>}
       </div>
     </Dialog>

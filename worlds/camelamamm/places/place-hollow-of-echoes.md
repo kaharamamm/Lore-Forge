@@ -2,6 +2,8 @@
 id: place-hollow-of-echoes
 type: place
 name: The Hollow of Echoes
+aliases:
+  - Hollow
 summary: Cave under the Glass Dunes where the Singing Well's water gathers before it flows north.
 kind: Cave
 features: The old sluice gate of the Well Wardens; every sound comes back seven times.
@@ -26,9 +28,9 @@ images:
     view: establishing
     provenance:
       tool: Grok Bot image generation
+      prompt: Painterly fantasy concept art of The Hollow of Echoes, from its visual description
       date: "2026-11-05"
       rights: Made for the Lore-Forge sample world; MIT like the rest of the repo
-      prompt: Painterly fantasy concept art of The Hollow of Echoes, from its visual description
 ---
 
 The Well Wardens built the sluice here so the water would always choose the way to [[place-camelamamm|Camelamamm]].

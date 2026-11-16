@@ -76,5 +76,46 @@
       "image": "maps/the-sunsea.jpg",
       "place": "place-sunsea"
     }
-  ]
+  ],
+  "fields": {
+    "character": [
+      {
+        "key": "role",
+        "name": "Role",
+        "kind": "choice",
+        "choices": [
+          "Hero",
+          "Companion",
+          "Mentor",
+          "Ruler",
+          "Villain"
+        ]
+      },
+      {
+        "key": "specialPower",
+        "name": "Special power",
+        "kind": "text"
+      },
+      {
+        "key": "courage",
+        "name": "Courage",
+        "kind": "number"
+      },
+      {
+        "key": "wits",
+        "name": "Wits",
+        "kind": "number"
+      },
+      {
+        "key": "speed",
+        "name": "Speed",
+        "kind": "number"
+      },
+      {
+        "key": "playable",
+        "name": "Playable",
+        "kind": "yes-no"
+      }
+    ]
+  }
 }

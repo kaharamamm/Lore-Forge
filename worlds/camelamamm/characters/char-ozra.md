@@ -17,6 +17,13 @@ locations:
   - place: place-camelamamm
     from: "440"
     to: "498"
+fields:
+  role: Mentor
+  specialPower: Never wrong about water
+  courage: 9
+  wits: 10
+  speed: 1
+  playable: false
 relations:
   - type: member-of
     target: fac-well-wardens

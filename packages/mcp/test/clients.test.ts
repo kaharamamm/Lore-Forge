@@ -47,6 +47,8 @@ test('Codex: the [mcp_servers.lore-forge] table is added, replaced and removed w
   assert.match(text, /\[mcp_servers\.files\]\ncommand = "npx"/);
   assert.match(text, /\[profiles\.fast\]\nmodel = "mini"/);
   assert.ok(text.includes(`command = '${exe}'`), 'Windows paths are TOML literal strings, backslashes as they are');
+  // Codex waits five minutes for a Lore-Forge tool, not its usual one: a picture takes a minute or two to draw.
+  assert.match(text, /\[mcp_servers\.lore-forge\][\s\S]*\ntool_timeout_sec = 300\n$/);
   assert.ok(text.includes(`args = ['${cli}', 'mcp']`));
   assert.match(text, /env = \{ ELECTRON_RUN_AS_NODE = '1' \}/);
   assert.ok(tomlConnected(file));

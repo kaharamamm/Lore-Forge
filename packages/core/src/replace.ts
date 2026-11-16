@@ -1,7 +1,9 @@
 /**
  * Find and replace in plain text (the story's chapters): what is typed is found as it is, or with any case (the
- * Turkish and English i's included), as whole words or anywhere.
+ * Turkish and English i's included), as whole words or anywhere. The path of a chapter's picture line is a file name,
+ * not text: nothing is found in it (its caption is text like any other).
  */
+import { chapterPictures, inPicturePath } from './story-pictures.ts';
 
 export interface FindOptions {
   /** Only the same capitals: "Kadir" does not find "kadir". */
@@ -55,7 +57,8 @@ export function findPattern(query: string, opts: FindOptions = {}): RegExp | und
 export function findAll(text: string, query: string, opts: FindOptions = {}): Found[] {
   const re = findPattern(query, opts);
   if (!re || !text) return [];
-  return [...text.matchAll(re)].filter((m) => m[0].length > 0).map((m) => ({ start: m.index, end: m.index + m[0].length }));
+  const pics = chapterPictures(text);
+  return [...text.matchAll(re)].filter((m) => m[0].length > 0 && !inPicturePath(pics, m.index, m.index + m[0].length)).map((m) => ({ start: m.index, end: m.index + m[0].length }));
 }
 
 /** The text with each of the matches replaced by `by`. */

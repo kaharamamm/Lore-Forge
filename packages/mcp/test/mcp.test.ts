@@ -47,10 +47,10 @@ test('the server offers the tools, the guide and the write_story prompt', async 
   try {
     const { client, call } = await connect({ dataDir: h.dataDir, defaultWorldsDir: h.worlds, sampleDir: null });
     const tools = (await client.listTools()).tools.map((t) => t.name).sort();
-    assert.deepEqual(tools, ['add_image', 'chapter_brief', 'check_book', 'create_book', 'create_image', 'delete_entry', 'duplicate_book', 'edit_chapter', 'export_book', 'get_book', 'get_entry', 'get_map', 'link_entries', 'list_books', 'look_at', 'lore_forge_guide', 'mark_intended', 'read_story', 'save_entries', 'save_map', 'story_proposals', 'update_book', 'write_chapter']);
+    assert.deepEqual(tools, ['add_image', 'chapter_brief', 'check_book', 'create_book', 'create_image', 'delete_entry', 'duplicate_book', 'edit_chapter', 'export_book', 'get_book', 'get_entry', 'get_map', 'illustrate_chapter', 'link_entries', 'list_books', 'look_at', 'lore_forge_guide', 'mark_intended', 'read_story', 'save_entries', 'save_map', 'story_proposals', 'update_book', 'write_chapter']);
     assert.match(client.getInstructions() ?? '', /lore_forge_guide/);
     const guide = (await call('lore_forge_guide')).text;
-    for (const s of ['create_book', 'save_entries', 'write_chapter', 'check_book', 'create_image', 'three-quarter', 'parent-of', 'after-death', 'personality', 'look_at', 'look-overlap', 'save_map', 'get_map', 'map-pin', 'chapter_brief', 'edit_chapter', 'writingStyle', 'Writing well', 'ai-phrasing']) assert.ok(guide.includes(s), `the guide mentions ${s}`);
+    for (const s of ['create_book', 'save_entries', 'write_chapter', 'check_book', 'create_image', 'three-quarter', 'parent-of', 'after-death', 'personality', 'look_at', 'look-overlap', 'save_map', 'get_map', 'map-pin', 'chapter_brief', 'edit_chapter', 'writingStyle', 'Writing well', 'ai-phrasing', 'illustrate_chapter', '![caption](images/story/']) assert.ok(guide.includes(s), `the guide mentions ${s}`);
     const prompt = await client.getPrompt({ name: 'write_story', arguments: { idea: 'a story about camels' } });
     assert.match((prompt.messages[0]!.content as { text: string }).text, /a story about camels[\s\S]*lore_forge_guide/);
     assert.deepEqual((await call('list_books')).json().books, []);
@@ -202,6 +202,39 @@ test('an assistant writes a whole book: entries, links, chapters, proposals, che
     assert.match(JSON.parse(readFileSync(join(book.dir, 'world.json'), 'utf8')).cover.image, /^images\/cover-.*\.png$/);
     const added = await call('add_image', { book: book.id, entry: 'The Glass Compass', source: `data:image/png;base64,${PNG_B64}` });
     assert.equal(added.json().saved, 'images/item-the-glass-compass/front.png');
+
+    // A picture inside a chapter: drawn wide from the paragraph it follows, with everyone it names as the entries
+    // describe them and the place it happens in; its line goes into the text after that paragraph.
+    const before = (await call('read_story', { book: book.id, chapter: 'The Storm' })).json();
+    const scene = await call('illustrate_chapter', { book: book.id, chapter: 'The Storm', after: 'out of Saltmere at dawn', caption: 'Out of Saltmere' });
+    assert.ok(!scene.error, scene.text);
+    const sceneGen = requests.filter((r) => r.url.endsWith('/images/generations')).at(-1)!;
+    assert.equal(sceneGen.body.size, '1536x1024');
+    assert.match(sceneGen.body.prompt, /^Book illustration of this moment in a story: "Hadi led the caravan out of Saltmere at dawn, with Leyla beside him\."/);
+    assert.match(sceneGen.body.prompt, /- Hadi \(male [Cc]amel-folk\)\.[^\n]*Appearance: Tall camel-folk with a grey muzzle\./);
+    assert.match(sceneGen.body.prompt, /Where it happens: Saltmere\.[^\n]*Architecture: White salt-brick domes\./);
+    assert.match(sceneGen.body.prompt, /Keep everyone and everything as described above[\s\S]*Style: painterly fantasy concept art/);
+    assert.deepEqual(scene.json().shows, ['Hadi', 'Leyla', 'Saltmere']);
+    // Leyla has no visual description: the answer says so, with what to do about it.
+    assert.deepEqual(scene.json().noVisualDescription, ['Leyla']);
+    assert.match(scene.json().advice, /save_entries/);
+    assert.match(scene.json().saved, /^images\/story\/[\w-]*the-storm\/made-[\d-]+\.png$/);
+    assert.ok(existsSync(join(book.dir, scene.json().saved)));
+    const stormNow = (await call('read_story', { book: book.id, chapter: 'The Storm' })).json();
+    assert.equal(stormNow.text.trimEnd(), `${before.text.trimEnd()}\n\n![Out of Saltmere](${scene.json().saved})`);
+    assert.equal(stormNow.words, before.words, 'a picture line is not counted as words');
+    // A picture of the user's own, without after: it opens the chapter. No image service is asked.
+    const asked = requests.length;
+    const own = await call('illustrate_chapter', { book: book.id, chapter: 'The Storm', source: `data:image/png;base64,${PNG_B64}` });
+    assert.ok(!own.error, own.text);
+    assert.equal(own.json().opensTheChapter, true);
+    assert.equal(requests.length, asked);
+    assert.ok((await call('read_story', { book: book.id, chapter: 'The Storm' })).json().text.startsWith(`![](${own.json().saved})\n\nHadi led`));
+    // Words that are not in the chapter change nothing; the pictures bring no proposals or warnings of their own.
+    const lost = await call('illustrate_chapter', { book: book.id, chapter: 'The Storm', after: 'no such words here' });
+    assert.ok(lost.error);
+    assert.match(lost.text, /not in the chapter/);
+    assert.ok(!(await call('story_proposals', { book: book.id })).text.includes('Out of Saltmere'));
 
     // The book overview and a PDF.
     const overview = (await call('get_book', { book: 'the salt caravans' })).json();

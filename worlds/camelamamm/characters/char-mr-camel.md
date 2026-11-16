@@ -19,6 +19,13 @@ status: alive
 locations:
   - place: place-camelamamm
     from: "490"
+fields:
+  role: Hero
+  specialPower: Hears water moving under the sand, and can read any map
+  courage: 7
+  wits: 9
+  speed: 2
+  playable: true
 relations:
   - type: owns
     target: item-humming-map

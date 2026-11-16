@@ -116,7 +116,8 @@ function image(b: Extract<Block, { kind: 'image' }>, worldDir: string, maxW: num
   const s = Math.min(maxW / size.w, maxH / size.h);
   return [
     new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: 120, after: 60 }, children: [new ImageRun({ type: pic.type, data, transformation: { width: Math.round(size.w * s), height: Math.round(size.h * s) }, altText: { name: b.caption, description: b.caption, title: b.caption } })] }),
-    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 200 }, children: [new TextRun({ text: b.caption, italics: true, size: 18, color: MUTED })] }),
+    // A picture without a caption (a chapter's picture may have none) gets the space under it and no empty line.
+    ...(b.caption ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 200 }, children: [new TextRun({ text: b.caption, italics: true, size: 18, color: MUTED })] })] : [new Paragraph({ spacing: { after: 80 }, children: [] })]),
   ];
 }
 

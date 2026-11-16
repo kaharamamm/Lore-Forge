@@ -10,6 +10,7 @@
  * Any extractor (this rule-based one, or an LLM one, see docs/INTEGRATION.md) goes through the same step 2.
  */
 import { parseDate } from './dates.ts';
+import { proseOnly } from './story-pictures.ts';
 import { namePattern } from './mentions.ts';
 import { statusOf } from './lifecycle.ts';
 import { normalizeName, WorldIndex } from './world-index.ts';
@@ -514,7 +515,9 @@ interface Sentence {
 }
 
 /** Split prose into sentences, keeping offsets. Dates like 12.03.1920 and "c. 1800" do not end a sentence. */
-export function sentences(body: string): Sentence[] {
+export function sentences(text: string): Sentence[] {
+  // A picture line is not a sentence: it is blanked, so the sentences after it keep their places in the text.
+  const body = proseOnly(text);
   const out: Sentence[] = [];
   let from = 0;
   const push = (end: number) => {
@@ -570,7 +573,7 @@ function extractChapter(world: World, ch: StoryChapter, p: Patterns, ix: WorldIn
 
   /** The one person the previous sentences were about, for "he"/"she"; undefined when unclear. */
   let last: string | undefined;
-  const lowerWords = new Set((ch.body.match(/(?<![\p{L}])\p{Ll}[\p{L}'’-]*/gu) ?? []));
+  const lowerWords = new Set((proseOnly(ch.body).match(/(?<![\p{L}])\p{Ll}[\p{L}'’-]*/gu) ?? []));
   for (const s of sentences(ch.body)) {
     const named = new Set<string>();
     const span: SourceSpan = { chapter: ch.file, start: s.start, end: s.start + s.text.length, quote: s.text.length > 240 ? `${s.text.slice(0, 237)}...` : s.text };

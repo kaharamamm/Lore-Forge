@@ -41,7 +41,7 @@ export function toMarkdown(doc: Doc, imageHref: (file: string) => string = (f) =
         break;
       case 'image':
         // A map's heading names it already: no caption line.
-        out.push(`![${b.caption}](${imageHref(b.file).replace(/ /g, '%20')})`, '', ...(b.pins ? [] : [`*${b.caption}*`, '']));
+        out.push(`![${b.caption}](${imageHref(b.file).replace(/ /g, '%20')})`, '', ...(b.pins || !b.caption ? [] : [`*${b.caption}*`, '']));
         for (const d of b.details) out.push(`- ${d}`);
         if (b.details.length) out.push('');
         for (const p of b.pins ?? []) out.push(`${p.n}. ${p.name}`);

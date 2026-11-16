@@ -12,6 +12,7 @@ import {
   DEFAULT_STATUS, DETAIL_FIELDS, ENTRY_TYPES, entryPath, findMap, isStoryFact, LIFECYCLE, lookAt, lookImages, lookVisual, lookWhen, mapModel, newEntryId, newLookId, newMapId, PICTURE_VIEW, picturePrompt, pinNumber, withoutPin,
   normalizeName, parseEntry, proposalEntry, relationFits, relationKind, serializeEntry, slugify, sortChapters, splitFrontMatter, storyBook, TRIMS,
   TYPE_LABELS, TYPE_SINGULAR, wordCount, WorldIndex, worldCodex,
+  insertPicture, pictureLine, proseOnly, scenePrompt, STORY_PICTURES_FOLDER, withArtStyle, type SceneBrief,
   type Calendar, type ChapterStatus, type CustomField, type Entry, type EntryType, type FactRef, type Look, type MapPin, type ParsedDate, type Place, type Proposal, type Relation, type StoryChapter,
   type TrimSize, type Warning, type World, type WorldCoverSettings, type WorldMap,
 } from '@lore-forge/core';
@@ -685,7 +686,7 @@ function chapterLooks(world: World, chapter: StoryChapter): Obj[] {
   const when = ix.date(chapterDate(chapter));
   if (!when) return [];
   const named = new Set<string>();
-  for (const m of ix.mentions.find(chapter.body)) if (m.ids.length === 1) named.add(m.ids[0]!);
+  for (const m of ix.mentions.find(proseOnly(chapter.body))) if (m.ids.length === 1) named.add(m.ids[0]!);
   for (const l of bodyLinks(chapter.body)) {
     const e = ix.resolve(l.ref);
     if (e) named.add(e.id);
@@ -1108,4 +1109,60 @@ export async function exportBook(dir: string, o: ExportOptions): Promise<Obj> {
   }
   const r = await writePublication(doc, dir, file, o.fontDir, o.coverFontDir);
   return { file: r.pdf, markdownCopy: r.md, pages: r.pages, ...(r.notes.length ? { notes: r.notes } : {}) };
+}
+
+// -------------------------------------------------------------------------------- pictures in chapters
+
+/** Where a picture for a chapter goes, and what it should show there (core scenePrompt, with the book's art style). */
+export interface ChapterPictureBrief {
+  world: World;
+  chapter: StoryChapter;
+  /** A place in the chapter's text inside the paragraph the picture follows; 0 for a picture that opens the chapter. */
+  at: number;
+  scene: SceneBrief;
+  /** The scene prompt with the book's art style. */
+  prompt: string;
+}
+
+/**
+ * The brief for a picture in a chapter. `after`: a few words copied from the paragraph the picture follows (as
+ * read_story gives them); without it the picture opens the chapter and shows its first paragraph.
+ */
+export async function chapterPictureBrief(dir: string, ref: string | number, after?: string, cast: { with?: readonly string[]; without?: readonly string[] } = {}): Promise<ChapterPictureBrief> {
+  const world = await loadWorld(dir);
+  const sorted = sortChapters(world.story ?? []);
+  const chapter = findChapter(sorted, ref);
+  if (!chapter) throw new Error(`No chapter "${ref}". Chapters: ${sorted.map((x, i) => `${i + 1}. ${x.title}`).join('; ') || 'none yet'}.`);
+  let at = 0;
+  const words = after?.trim();
+  if (words) {
+    const i = proseOnly(chapter.body).indexOf(words);
+    if (i < 0) throw new Error('The words in "after" are not in the chapter. Copy a few words exactly from the paragraph the picture should follow (read_story gives the text); nothing was changed.');
+    at = i + 1;
+  }
+  // Who is in it besides the ones the paragraph names, and who it names but does not show: by name or id.
+  const ids = (names: readonly string[] | undefined): string[] => (names ?? []).map((n) => findEntry(world, n).id);
+  const scene = scenePrompt(new WorldIndex(world), chapter, { start: at }, { include: ids(cast.with), leaveOut: ids(cast.without) });
+  return { world, chapter, at, scene, prompt: withArtStyle(scene.prompt, world.manifest.artStyle) };
+}
+
+/**
+ * Saves picture bytes under images/story/<chapter>/ and puts the picture line into the chapter: after the paragraph
+ * `at` is in, or before the first paragraph when `at` is 0. Returns the file, and the start of the paragraph the
+ * picture now follows (none: it opens the chapter).
+ */
+export async function placeChapterPicture(dir: string, chapterFile: string, at: number, data: Uint8Array, ext: string, caption = ''): Promise<{ file: string; after?: string }> {
+  const world = await loadWorld(dir);
+  const chapter = world.story?.find((c) => c.file === chapterFile);
+  if (!chapter) throw new Error(`The chapter ${chapterFile} is gone; nothing was changed.`);
+  const folder = `${STORY_PICTURES_FOLDER}/${basename(chapterFile).replace(/\.md$/i, '').replace(/[^\w-]+/g, '-') || 'chapter'}`;
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+  const file = freePath(dir, `${folder}/made-${stamp}.${ext}`);
+  await mkdir(join(dir, dirname(file)), { recursive: true });
+  await writeFile(join(dir, file), data);
+  const line = pictureLine(file, caption);
+  const placed = insertPicture(chapter.body, at, line);
+  await saveChapter(dir, { ...chapter, body: placed.body });
+  const before = proseOnly(placed.body.slice(0, placed.caret - line.length)).trim().split(/\n\s*\n/).pop()?.replace(/\s+/g, ' ').trim() ?? '';
+  return { file, ...(before ? { after: before.length > 80 ? `${before.slice(0, before.lastIndexOf(' ', 78))}…` : before } : {}) };
 }

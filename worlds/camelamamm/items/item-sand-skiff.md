@@ -4,6 +4,7 @@ type: item
 name: The Grumbling Gull
 aliases:
   - Grumbling Gull
+  - Gull
 summary: Tobiah's patched sand-skiff, a wind-sled with a red sail.
 kind: Sand-skiff
 owners:
@@ -24,9 +25,9 @@ images:
     view: concept
     provenance:
       tool: Grok Bot image generation
+      prompt: Painterly fantasy concept art of The Grumbling Gull, from its visual description
       date: "2026-11-05"
       rights: Made for the Lore-Forge sample world; MIT like the rest of the repo
-      prompt: Painterly fantasy concept art of The Grumbling Gull, from its visual description
 ---
 
 It creaks, it leaks sand, and it has never once failed to come home.

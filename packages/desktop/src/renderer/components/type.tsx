@@ -1,6 +1,7 @@
 import { isEnded, LIFECYCLE, TYPE_ICON, TYPE_SINGULAR, type Entry, type EntryType } from '@lore-forge/core';
 import { lower, t, tm } from '../i18n.tsx';
 import { Icon } from './icon.tsx';
+import { Portrait } from './cover.tsx';
 
 /** Emoji + type word, in the type colour. Never colour alone. */
 export function TypeBadge({ type, short }: { type: EntryType; short?: boolean }) {
@@ -35,11 +36,13 @@ export function EntryLabel({ entry }: { entry: Entry }) {
   );
 }
 
-/** A clickable entry name. */
+/** A clickable entry: its picture (or its emblem in the type colour) and name in a pill, as in the sidebar. */
 export function EntryLink({ entry, onOpen }: { entry: Entry; onOpen: (id: string) => void }) {
   return (
-    <button type="button" class="entry-chip" onClick={() => onOpen(entry.id)} title={t('Open {type} {name}', { type: lower(tm(TYPE_SINGULAR[entry.type])), name: entry.name })}>
-      <EntryLabel entry={entry} />
+    <button type="button" class={`entry-chip has-portrait t-${entry.type}${isEnded(entry) ? ' is-ended' : ''}`} onClick={() => onOpen(entry.id)} title={t('Open {type} {name}', { type: lower(tm(TYPE_SINGULAR[entry.type])), name: entry.name })}>
+      <Portrait entry={entry} size="xs" />
+      <span class="entry-label-name">{entry.name}</span>
+      <EndedMark entry={entry} />
       <span class="sr-only">, {lower(tm(TYPE_SINGULAR[entry.type]))}</span>
     </button>
   );

@@ -2,6 +2,7 @@
 import { Document, isScalar, visit } from 'yaml';
 import { msg, verbatim } from './i18n.ts';
 import { splitFrontMatter } from './parse.ts';
+import { proseOnly } from './story-pictures.ts';
 import { SCHEMA_VERSION, type ChapterStatus, type StoryChapter, type StoryIgnore } from './types.ts';
 
 export const STORY_FOLDER = 'story';
@@ -124,7 +125,7 @@ export function chapterDate(ch: StoryChapter): string | undefined {
   return `${year}${typeof era === 'string' && era.trim() ? ` ${era.trim()}` : ''}`;
 }
 
-/** Words in a text, for the word count (any script). */
+/** Words in a text, for the word count (any script). A chapter's picture lines are not words. */
 export function wordCount(text: string): number {
-  return text.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}'’-]*/gu)?.length ?? 0;
+  return proseOnly(text).match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}'’-]*/gu)?.length ?? 0;
 }

@@ -1,6 +1,6 @@
 import { Fragment, type ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { bodyLinks, LIFECYCLE, MentionMatcher, statusOf, TYPE_SINGULAR, WorldIndex, type Entry, type Mention, type World } from '@lore-forge/core';
+import { bodyLinks, LIFECYCLE, MentionMatcher, proseOnly, statusOf, TYPE_SINGULAR, WorldIndex, type Entry, type Mention, type World } from '@lore-forge/core';
 import { worldIndex } from '../hooks.ts';
 import { lower, t, tj, tm } from '../i18n.tsx';
 import { EntryLabel, TypeBadge } from './type.tsx';
@@ -129,7 +129,8 @@ export interface ProseEditorProps {
 export function ProseEditor({ id, world, value, exclude, onInput, onOpen, fill, marks = [], reveal, label, describedBy, onPick }: ProseEditorProps) {
   const ix = worldIndex(world);
   const matcher = useMatcher(world);
-  const mentions = useMemo(() => matcher.find(value, exclude ? { exclude } : {}), [matcher, value, exclude]);
+  // A picture line (its caption and file path) is not prose: no name is linked in it.
+  const mentions = useMemo(() => matcher.find(proseOnly(value), exclude ? { exclude } : {}), [matcher, value, exclude]);
   const area = useRef<HTMLTextAreaElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);

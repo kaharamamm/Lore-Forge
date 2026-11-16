@@ -499,7 +499,7 @@ export const VIEWS: Readonly<Record<string, string>> = {
   'The part you chose': 'Seçtiğiniz kısım',
   'Ask AI about this part': 'Bu kısım hakkında yapay zekâya sor',
   // Make a picture (images.tsx, main/pictures.ts).
-  'No picture service is set up. In the library, open Connect AI and add a key under Pictures.': 'Bir resim servisi kurulmamış. Kütüphanede Yapay zekâ bağla penceresini açıp Resimler bölümüne bir anahtar ekleyin.',
+  'No picture service is set up. In the library, open Connect AI and choose one under Pictures.': 'Bir resim servisi kurulmamış. Kütüphanede Yapay zekâ bağla penceresini açıp Resimler bölümünden birini seçin.',
   'Write what the picture should show first.': 'Önce resmin neyi göstereceğini yazın.',
   'Make a picture of {name} ({look})': '{name} resmini yap ({look})',
   'Make a picture of {name}': '{name} resmini yap',
@@ -514,6 +514,8 @@ export const VIEWS: Readonly<Record<string, string>> = {
   '{service} draws it with {model}, billed to your key.': '{service} bunu {model} ile çizer; ücreti anahtarınıza yansır.',
   '{service} draws it, billed to your key.': '{service} bunu çizer; ücreti anahtarınıza yansır.',
   'Drawing. This usually takes 10 to 60 seconds.': 'Çiziliyor. Bu genellikle 10 ile 60 saniye sürer.',
+  'Drawing. With Codex this takes one to two minutes.': 'Çiziliyor. Codex ile bu bir iki dakika sürer.',
+  "{service} draws it on your ChatGPT plan, without a key. It counts against your plan's Codex usage.": '{service} bunu ChatGPT planınızla, anahtar olmadan çizer. Planınızın Codex kullanımından düşer.',
   'Make a new picture for this view': 'Bu görünüm için yeni bir resim yap',
   'Make a new {view} picture': 'Yeni bir resim yap: {view}',
   'Make a picture…': 'Resim yap…',

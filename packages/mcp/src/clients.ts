@@ -132,11 +132,14 @@ export function disconnectJson(file: string): void {
 
 /** A TOML string: literal ('...') when it can be, so Windows backslashes stay as they are. */
 const tomlString = (s: string): string => (/['\n\r]/.test(s) ? JSON.stringify(s) : `'${s}'`);
+/** How long Codex waits for one Lore-Forge tool: drawing a picture is the slow one. */
+export const CODEX_TOOL_TIMEOUT_SEC = 300;
 const OUR_TABLE = new RegExp(`^mcp_servers\\.(?:"${SERVER_KEY}"|${SERVER_KEY})(?:\\..*)?$`);
 
 export function tomlTable(launch: McpLaunch): string {
   const env = Object.entries(launch.env).map(([k, v]) => `${k} = ${tomlString(v)}`).join(', ');
-  return `[mcp_servers.${SERVER_KEY}]\ncommand = ${tomlString(launch.command)}\nargs = [${launch.args.map(tomlString).join(', ')}]\n${env ? `env = { ${env} }\n` : ''}`;
+  // A picture can take a minute or two to draw (longer than Codex waits for a tool by default: 60 seconds).
+  return `[mcp_servers.${SERVER_KEY}]\ncommand = ${tomlString(launch.command)}\nargs = [${launch.args.map(tomlString).join(', ')}]\n${env ? `env = { ${env} }\n` : ''}tool_timeout_sec = ${CODEX_TOOL_TIMEOUT_SEC}\n`;
 }
 
 /** The text without the [mcp_servers.lore-forge] table (and its sub-tables): everything up to the next table header. */

@@ -7,6 +7,7 @@ import { monthsOf, type ParsedDate } from './dates.ts';
 import { sentences } from './extract.ts';
 import { lookAt } from './looks.ts';
 import { chapterDate, sortChapters, wordCount } from './story.ts';
+import { proseOnly } from './story-pictures.ts';
 import { normalizeName, WorldIndex } from './world-index.ts';
 import type { Character, Entry, LoreEvent, Place, StoryChapter, World } from './types.ts';
 
@@ -89,17 +90,17 @@ export function chapterBrief(world: World, target: BriefTarget = {}): string {
   if (!before.length) out.push('Nothing yet: this is the first chapter.');
   before.forEach((c, i) => {
     const d = ix.date(chapterDate(c));
-    const names = [...new Set(ix.mentions.find(c.body).flatMap((m) => (m.ids.length === 1 ? [m.ids[0]!] : [])))].map((id) => ix.byIdOf(id)?.name).filter(Boolean).slice(0, 8);
+    const names = [...new Set(ix.mentions.find(proseOnly(c.body)).flatMap((m) => (m.ids.length === 1 ? [m.ids[0]!] : [])))].map((id) => ix.byIdOf(id)?.name).filter(Boolean).slice(0, 8);
     out.push(`${i + 1}. **${c.title || c.file}**${d ? ` (${ix.fmt(d)})` : ''}, ${wordCount(c.body)} words${names.length ? `; with ${names.join(', ')}` : ''}.`, `   Opens: ${first(c.body)}`, `   Ends: ${last(c.body)}`);
   });
   const prev = before[before.length - 1];
-  if (prev?.body.trim()) out.push('', '## Where the chapter before ends', ending(prev.body));
+  if (prev?.body.trim()) out.push('', '## Where the chapter before ends', ending(proseOnly(prev.body)));
   if (chapter?.body.trim()) out.push('', `## This chapter now`, `It has ${wordCount(chapter.body)} words; read_story gives its whole text.`);
 
   // People, places and events, on the date when there is one; else as the entries say.
   const characters = ix.entries.filter((e): e is Character => e.type === 'character');
-  const here = new Set(chapter ? ix.mentions.find(chapter.body).flatMap((m) => m.ids) : []);
-  const lately = new Set(prev ? ix.mentions.find(prev.body).flatMap((m) => m.ids) : []);
+  const here = new Set(chapter ? ix.mentions.find(proseOnly(chapter.body)).flatMap((m) => m.ids) : []);
+  const lately = new Set(prev ? ix.mentions.find(proseOnly(prev.body)).flatMap((m) => m.ids) : []);
   const rank = (e: Entry): number => (here.has(e.id) ? 0 : lately.has(e.id) ? 1 : 2);
   const cast = [...characters].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)).slice(0, MAX_PEOPLE);
   const day = when?.lo;

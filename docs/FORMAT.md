@@ -79,6 +79,14 @@ Every morning in Camelamamm began with a song…
 
 `pov` (whose point of view the chapter is told from: a character, by id or name), `status` (`idea`, `draft`, `revised` or `done`) and `summary` (what happens in it, in a line or two) are optional. The planning board in the Story view shows them on the chapter's card. Without a status, a chapter counts as an idea until it has text, and as a draft once it has.
 
+A picture in a chapter is a line of its own in its text, written the Markdown way:
+
+```markdown
+![The well at dawn](images/story/01-the-morning-the-well-went-quiet/made-20261116-115341.png)
+```
+
+The words in the square brackets are the caption and may be left out (`![](…)`); the path is inside the world folder. The app and the AI tools keep such pictures in `images/story/<chapter file name>/`, but any picture of the book works. The Story Book sets the picture where the line stands, between the paragraphs around it, as wide as the text, with the caption under it. The word count, the proposals, the checks and read aloud leave picture lines out; Replace and Rename change a caption like any text and never the path.
+
 ### Images
 
 Reference images are copied into `images/<entry-id>/` and listed on the entry with their view and provenance (tool, prompt, date, sources, rights note). A picture of one of the entry's [looks](#looks) names it (`look: caravan-days`) and is copied into `images/<entry-id>/<look-id>/`. They can be PNG, JPEG, WebP or GIF (animated GIFs play in the app; the PDF and Word exports use a GIF's first frame and leave WebP out with a note). Each type suggests its own views: characters A-pose, front, back, left, right, three-quarter and concept; places establishing shot, map, interior, exterior, mood and concept; items front, back, side, top, detail and concept; events scene, establishing shot, map, mood and concept. Other view names are allowed. In the editor they show as a gallery with one tile per view.

@@ -212,9 +212,9 @@ export function RelationsView({ world, entry, mode: chosen, onMode, onOpen, onWr
           {events.length === 0 ? <p class="muted">{t('Not in any event yet.')}</p> : (
             <ul>
               {events.map((e) => (
-                <li key={e.id}>
+                <li key={e.id} class="rel-line">
                   <EntryLink entry={e} onOpen={onOpen} />
-                  {e.type === 'event' && e.date && <span class="muted"> · {e.date}</span>}
+                  {e.type === 'event' && e.date && <span class="rel-date">{e.date}</span>}
                 </li>
               ))}
             </ul>

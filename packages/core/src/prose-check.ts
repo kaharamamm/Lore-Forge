@@ -6,6 +6,7 @@
  * `rules`. The phrases are English; text in another language gets no notes.
  */
 import { filledDetails } from './details.ts';
+import { proseOnly } from './story-pictures.ts';
 import { msg, verbatim } from './i18n.ts';
 import { ruleSetting, type Finding, type Rule } from './engine.ts';
 import { STORY_REF_PREFIX } from './world-index.ts';
@@ -130,7 +131,7 @@ export function aiPhrasingWarnings(world: World): Warning[] {
   const marks = new Map(world.intended.map((m) => [m.warningId, m]));
   const out: Warning[] = [];
   for (const ch of world.story ?? []) {
-    for (const f of aiPhrasesIn(ch.body)) {
+    for (const f of aiPhrasesIn(proseOnly(ch.body))) {
       const id = `${AI_PHRASING}:${ch.file}:${f.key}`;
       const w: Warning = {
         id,

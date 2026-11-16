@@ -5,6 +5,7 @@
 import { msg } from './i18n.ts';
 import { isEnded } from './lifecycle.ts';
 import { bodyLinks } from './links.ts';
+import { proseOnly } from './story-pictures.ts';
 import type { ChapterStatus, EntryType, StoryChapter, World } from './types.ts';
 import { WorldIndex } from './world-index.ts';
 
@@ -18,7 +19,7 @@ export function chapterStatus(ch: StoryChapter): ChapterStatus {
 /** Ids of the entries a chapter names: plain names that belong to one entry only, and its [[links]] and @mentions. */
 export function chapterNames(chapter: StoryChapter, ix: WorldIndex): Set<string> {
   const named = new Set<string>();
-  for (const m of ix.mentions.find(chapter.body)) if (m.ids.length === 1) named.add(m.ids[0]!);
+  for (const m of ix.mentions.find(proseOnly(chapter.body))) if (m.ids.length === 1) named.add(m.ids[0]!);
   for (const l of bodyLinks(chapter.body)) {
     const e = ix.resolve(l.ref);
     if (e) named.add(e.id);

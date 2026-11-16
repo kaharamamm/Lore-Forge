@@ -1,5 +1,6 @@
+import { createPortal } from 'preact/compat';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Background, ConnectionMode, Controls, Handle, MiniMap, Position, ReactFlow, type Connection, type Edge, type EdgeProps, type FitViewOptions, type Node, type NodeProps, useInternalNode } from '@xyflow/react';
+import { Background, ConnectionMode, Controls, Handle, MiniMap, Position, ReactFlow, type Connection, type Edge, type EdgeProps, type FitViewOptions, type Node, type NodeProps, useEdges, useInternalNode, useNodes } from '@xyflow/react';
 import { LIFECYCLE, raceLabel, relationKind, TYPE_SINGULAR, WEB_LAYOUT, WorldIndex, type Entry, type RelationWeb, type WebEdge as CoreWebEdge, type World } from '@lore-forge/core';
 import { Icon } from './icon.tsx';
 import { Portrait } from './cover.tsx';
@@ -49,6 +50,22 @@ export function borderPoint(b: Box, tx: number, ty: number): { x: number; y: num
   return { x: cx + dx * t, y: cy + dy * t };
 }
 
+/** The line of a link between two cards, border to border, bowed by `bend` steps, and the middle of that line. */
+export function linkPath(a: Box, b: Box, steps: number): { d: string; lx: number; ly: number } {
+  const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
+  const dx = bx - ax, dy = by - ay;
+  const len = Math.hypot(dx, dy) || 1;
+  const bend = steps * BEND * 2;
+  // (cx, cy): the control point, bowed along the unit normal; each end aims at it from its card's centre.
+  const cx = (ax + bx) / 2 + (-dy / len) * bend, cy = (ay + by) / 2 + (dx / len) * bend;
+  const p1 = borderPoint(a, bend ? cx : bx, bend ? cy : by);
+  const p2 = borderPoint(b, bend ? cx : ax, bend ? cy : ay);
+  const d = bend ? `M${p1.x} ${p1.y} Q${cx} ${cy} ${p2.x} ${p2.y}` : `M${p1.x} ${p1.y} L${p2.x} ${p2.y}`;
+  // The middle of the drawn curve (t = 0.5).
+  const lx = bend ? (p1.x + 2 * cx + p2.x) / 4 : (p1.x + p2.x) / 2, ly = bend ? (p1.y + 2 * cy + p2.y) / 4 : (p1.y + p2.y) / 2;
+  return { d, lx, ly };
+}
+
 /**
  * A floating link: it starts on the border of the source card and ends on the border of the target card, wherever
  * the cards are (dragged or laid out), with the arrow's tip on the border. The geometry comes from the measured
@@ -67,18 +84,7 @@ function WebEdgeView({ id, source, target, data }: EdgeProps<WebEdge>) {
   });
   if (!s || !tn) return null;
   const box = (n: NonNullable<typeof s>): Box => ({ x: n.internals.positionAbsolute.x, y: n.internals.positionAbsolute.y, w: n.measured.width ?? W, h: n.measured.height ?? H });
-  const a = box(s), b = box(tn);
-  const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
-  const dx = bx - ax, dy = by - ay;
-  const len = Math.hypot(dx, dy) || 1;
-  const bend = (data?.bend ?? 0) * BEND * 2;
-  // (cx, cy): the control point, bowed along the unit normal; each end aims at it from its card's centre.
-  const cx = (ax + bx) / 2 + (-dy / len) * bend, cy = (ay + by) / 2 + (dx / len) * bend;
-  const p1 = borderPoint(a, bend ? cx : bx, bend ? cy : by);
-  const p2 = borderPoint(b, bend ? cx : ax, bend ? cy : ay);
-  const d = bend ? `M${p1.x} ${p1.y} Q${cx} ${cy} ${p2.x} ${p2.y}` : `M${p1.x} ${p1.y} L${p2.x} ${p2.y}`;
-  // The middle of the drawn curve (t = 0.5).
-  const lx = bend ? (p1.x + 2 * cx + p2.x) / 4 : (p1.x + p2.x) / 2, ly = bend ? (p1.y + 2 * cy + p2.y) / 4 : (p1.y + p2.y) / 2;
+  const { d, lx, ly } = linkPath(box(s), box(tn), data?.bend ?? 0);
   return (
     <g class={`web-edge g-${data?.group ?? 'other'}`} data-source={source} data-target={target}>
       <path id={id} class="edge" d={d} marker-end={data?.arrow ? 'url(#web-arrow)' : undefined} />
@@ -90,6 +96,41 @@ function WebEdgeView({ id, source, target, data }: EdgeProps<WebEdge>) {
         </g>
       )}
     </g>
+  );
+}
+
+/**
+ * The links in the minimap. React Flow's minimap draws the cards only, so the overview showed boxes with nothing
+ * between them. This draws each link there as the web draws it (border to border, same bow, same colour by kind),
+ * under the cards, and follows a card while it is dragged. It renders into the minimap's own picture.
+ */
+function MiniMapLinks() {
+  const nodes = useNodes<EntryNode>();
+  const edges = useEdges<WebEdge>();
+  const probe = useRef<HTMLSpanElement>(null);
+  const layer = useRef<SVGGElement>(null);
+  const [svg, setSvg] = useState<SVGSVGElement | null>(null);
+  useLayoutEffect(() => {
+    const found = probe.current?.closest('.react-flow')?.querySelector<SVGSVGElement>('.react-flow__minimap-svg') ?? null;
+    if (found !== svg) setSvg(found);
+    // Under the cards and the shade outside the part on screen: before the minimap's first card.
+    const first = found?.querySelector('.react-flow__minimap-node');
+    if (found && first && layer.current && layer.current.nextSibling !== first) found.insertBefore(layer.current, first);
+  });
+  const boxes = new Map(nodes.map((n) => [n.id, { x: n.position.x, y: n.position.y, w: n.measured?.width ?? n.width ?? W, h: n.measured?.height ?? n.height ?? H } as Box]));
+  return (
+    <>
+      <span ref={probe} hidden />
+      {svg && createPortal(
+        <g ref={layer} class="mini-links" aria-hidden="true">
+          {edges.map((e) => {
+            const a = boxes.get(e.source), b = boxes.get(e.target);
+            return a && b ? <path key={e.id} class={`mini-link g-${e.data?.group ?? 'other'}`} d={linkPath(a, b, e.data?.bend ?? 0).d} /> : null;
+          })}
+        </g>,
+        svg,
+      )}
+    </>
   );
 }
 
@@ -149,6 +190,7 @@ export function RelationWebFlow({ world, web, onOpen, onConnect, onHide, onEdit 
         ariaLabelConfig={{ 'controls.ariaLabel': t('Control Panel'), 'controls.zoomIn.ariaLabel': t('Zoom In'), 'controls.zoomOut.ariaLabel': t('Zoom Out'), 'controls.fitView.ariaLabel': t('Fit View') }}>
         <Background gap={24} size={1} />
         <MiniMap pannable zoomable ariaLabel={t('Overview of the web')} style={{ width: 150, height: 100 }} nodeClassName={(n) => `mini t-${(n.data as EntryNodeData).entry.type}`} nodeBorderRadius={8} />
+        <MiniMapLinks />
         <Controls showInteractive={false} position="top-right" fitViewOptions={FIT} />
       </ReactFlow>
     </div>

@@ -8,6 +8,7 @@
 import { DETAIL_FIELDS } from './details.ts';
 import { namePattern } from './mentions.ts';
 import { textAround } from './replace.ts';
+import { chapterPictures, inPicturePath } from './story-pictures.ts';
 import type { Entry, StoryChapter, World, WorldMap } from './types.ts';
 import { normalizeName, WorldIndex } from './world-index.ts';
 
@@ -292,7 +293,9 @@ function walk(world: World, entryId: string, from: string, to: string, keep?: (h
 
   /** Visits the fields of one owner; `changed` hears when a change was made there. */
   const visitor = (owner: string, changed: () => void): Visit => (field, value, kind) => {
-    const spots = kind === 'ref' ? f.ref(value) : f.text(value);
+    // A picture line's path is a file name: the old name in it stays (its caption changes like other text).
+    const pics = kind === 'text' && field === 'body' ? chapterPictures(value) : [];
+    const spots = (kind === 'ref' ? f.ref(value) : f.text(value)).filter((s) => !inPicturePath(pics, s.start, s.end));
     const chosen: Spot[] = [];
     spots.forEach((s, n) => {
       const around = kind === 'text' ? textAround(value, s.start, s.end) : { before: '', after: '' };

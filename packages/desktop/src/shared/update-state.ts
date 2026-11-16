@@ -22,6 +22,8 @@ export interface UpdateState {
   /** Download progress, 0-100. */
   percent?: number;
   error?: string;
+  /** The error came while downloading a found update, not while looking for one. */
+  failed?: 'download';
   /** macOS: a found update is downloaded by hand from the release page. */
   manual?: boolean;
 }
@@ -81,7 +83,7 @@ export function nextUpdateState(s: UpdateState, e: UpdateEvent): UpdateState {
     // A cancelled password prompt or a failed install keeps the downloaded update ready for another try.
     case 'install-failed': return s.status === 'installing' ? { ...s, status: 'ready', error: e.message } : s;
     // An error after the download keeps the update ready to install.
-    case 'error': return s.status === 'ready' || s.status === 'installing' ? s : { ...base, ...found, status: 'error', error: e.message };
+    case 'error': return s.status === 'ready' || s.status === 'installing' ? s : { ...base, ...found, status: 'error', error: e.message, ...(s.status === 'downloading' ? { failed: 'download' as const } : {}) };
   }
 }
 
@@ -106,7 +108,9 @@ export function updateText(s: UpdateState): string {
     case 'downloading': return t('Downloading Lore-Forge {version}… {percent}%', { version: s.latest ?? '', percent: s.percent ?? 0 }).replace('  ', ' ');
     case 'ready': return s.error ? t('Lore-Forge {version} is ready, but did not install: {error}', { version: s.latest, error: t(s.error) }) : t('Lore-Forge {version} is ready. Restart to update.', { version: s.latest });
     case 'installing': return t('Installing the update…');
-    case 'error': return t('Could not check for updates: {error}', { error: s.error && t(s.error) });
+    case 'error': return s.failed === 'download'
+      ? t('Could not download Lore-Forge {version}: {error}', { version: s.latest ?? '', error: s.error && t(s.error) }).replace('  ', ' ')
+      : t('Could not check for updates: {error}', { error: s.error && t(s.error) });
   }
 }
 

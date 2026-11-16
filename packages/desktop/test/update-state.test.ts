@@ -72,6 +72,14 @@ test('errors are shown, then a new check clears them; install or download before
   assert.equal(run([{ type: 'download' }], s), s);
 });
 
+test('an error while downloading says the download failed, and a new check starts over', () => {
+  const s = run([{ type: 'check' }, { type: 'found', version: '1.2.0' }, { type: 'download' }, { type: 'error', message: 'you seem to be offline.' }]);
+  assert.deepEqual(s, { status: 'error', version: '1.0.0', latest: '1.2.0', error: 'you seem to be offline.', failed: 'download' });
+  assert.equal(updateText(s), 'Could not download Lore-Forge 1.2.0: you seem to be offline.');
+  assert.ok(canCheck(s));
+  assert.deepEqual(run([{ type: 'check' }, { type: 'found', version: '1.2.0' }], s), { status: 'available', version: '1.0.0', latest: '1.2.0' });
+});
+
 test('macOS (unsigned): a found update is downloaded by hand, never through the updater', () => {
   const s = run([{ type: 'check' }, { type: 'found', version: '1.1.0' }], initialUpdateState('1.0.0', null, true));
   assert.deepEqual(s, { status: 'available', version: '1.0.0', manual: true, latest: '1.1.0' });

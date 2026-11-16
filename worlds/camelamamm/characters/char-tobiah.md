@@ -12,6 +12,13 @@ status: alive
 locations:
   - place: place-camelamamm
     from: "495"
+fields:
+  role: Companion
+  specialPower: Sails a sand-skiff through any storm
+  courage: 6
+  wits: 5
+  speed: 7
+  playable: true
 relations:
   - type: owns
     target: item-sand-skiff
@@ -30,9 +37,9 @@ images:
     view: three-quarter
     provenance:
       tool: Grok Bot image generation
+      prompt: Painterly fantasy concept art of Tobiah, from its visual description
       date: "2026-11-05"
       rights: Made for the Lore-Forge sample world; MIT like the rest of the repo
-      prompt: Painterly fantasy concept art of Tobiah, from its visual description
 ---
 
 Tobiah owes [[char-mr-camel|Mr Camel]] eleven years of tea. He pays it back by flying his skiff wherever Mr Camel asks, complaining the whole way.

@@ -32,6 +32,8 @@ Mr Camel looked at the water for a long time. He thought of the Patient Kettle, 
 
 Everybody looked at Pip. Pip looked at the bronze key hanging on its cord around Mr Camel's neck, and at the old indigo robe that Samira's steward was already holding out, and for once in her life she did not say anything fast.
 
+![Everybody looked at Pip.](images/story/06-the-well-sings-again/everybody-looked-at-pip.jpg)
+
 "Me?" she said at last. "But I am impatient. I hate waiting. I am terrible at it."
 
 "Yes," said Mr Camel. "That is why you will need a great deal of practice."

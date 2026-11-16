@@ -567,6 +567,11 @@ export function App() {
             // React Flow measures the cards first, then draws the edges.
             expect(await until(() => count('.relation-web .web-edge') === webSummary.edges && count('.relation-web .node') === webSummary.nodes), 'relationship web draws every card and edge');
             expect(count('.relation-web .node .portrait') === webSummary.nodes && !!$('.relation-web .react-flow__minimap') && !!$('.relation-web .react-flow__controls'), 'web has portrait cards, a minimap and zoom controls');
+            // The minimap shows the links too, under its cards (React Flow's own minimap draws the cards only).
+            expect(await until(() => count('.relation-web .react-flow__minimap-svg .mini-links .mini-link') === webSummary.edges) && $('.relation-web .mini-links')?.nextElementSibling?.classList.contains('react-flow__minimap-node') === true, 'the minimap of the web shows its links, under the cards');
+            // The cards under the web name each entry in a pill with its picture, without a line under the name.
+            const chips = [...document.querySelectorAll<HTMLElement>('.rel-card .entry-chip')];
+            expect(chips.length > 0 && chips.every((c) => !!c.querySelector('.portrait') && getComputedStyle(c.querySelector('.entry-label-name')!).textDecorationLine === 'none'), 'relationship cards show each entry with its picture and no underline');
             const viewport = () => $('.relation-web .react-flow__viewport')?.style.transform ?? '';
             const before = viewport();
             $<HTMLButtonElement>('.relation-web .react-flow__controls-zoomin')?.click();
@@ -1206,6 +1211,38 @@ export function App() {
           setView('story');
           await until(() => !!$('#story-text'));
           await tick(100);
+        }
+        // Pictures in a chapter: the dialog builds its prompt from the paragraph at the caret; a picture line in the
+        // text is set apart there, listed under the text with its caption, and is neither words nor prose.
+        {
+          const ta = () => $<HTMLTextAreaElement>('#story-text')!;
+          const plain = ta().value;
+          const wordsBefore = $('.story-count')!.textContent;
+          const proposalsBefore = count('.proposal');
+          ta().focus();
+          ta().setSelectionRange(5, 5);
+          $<HTMLButtonElement>('.story-picture-add')!.click();
+          expect(await until(() => !!$('.chapter-picture #chapter-picture-prompt')), 'Picture… opens the picture dialog');
+          const prompt = $<HTMLTextAreaElement>('#chapter-picture-prompt')?.value ?? '';
+          expect(prompt.startsWith('Book illustration of this moment in a story: "King Camel was born in 1998.') && /No text, no captions, no watermark\./.test(prompt), `the picture prompt is built from the paragraph at the caret (${prompt.slice(0, 90)})`);
+          expect(!!$('.chapter-picture .chapter-picture-file') && !!$('.chapter-picture .chapter-picture-draw') && /It goes after the paragraph that starts/.test($('.chapter-picture-where')?.textContent ?? ''), 'the picture dialog takes a file of your own or draws one, and says where the picture goes');
+          [...document.querySelectorAll<HTMLButtonElement>('.chapter-picture .dialog-actions button')].find((b) => b.textContent === 'Cancel')?.click();
+          expect((await until(() => !$('.chapter-picture'))) && ta().value === plain, 'Cancel closes the picture dialog and leaves the chapter as it was');
+          ta().value = `${plain}\n\n![The dunes at dusk](images/story/none/dunes.png)\n`;
+          ta().dispatchEvent(new Event('input', { bubbles: true }));
+          expect(await until(() => count('.story-pictures .story-picture') === 1 && count('.story .prose-mirror .picture-line') > 0), 'a picture line shows as a picture under the text and is set apart in it');
+          await tick(400);
+          expect($<HTMLInputElement>('.story-picture-caption')?.value === 'The dunes at dusk' && $('.story-count')!.textContent === wordsBefore && count('.proposal') === proposalsBefore,
+            `the picture has its caption, and is neither words nor a proposal (${$('.story-count')!.textContent} / ${wordsBefore}, ${count('.proposal')} / ${proposalsBefore} proposals)`);
+          // A new caption is written into the line; the bin takes the picture out of the chapter.
+          const cap = $<HTMLInputElement>('.story-picture-caption')!;
+          cap.value = 'Dusk';
+          cap.dispatchEvent(new Event('input', { bubbles: true }));
+          cap.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+          expect(await until(() => ta().value.includes('![Dusk](images/story/none/dunes.png)')), 'a new caption changes the picture line in the text');
+          $<HTMLButtonElement>('.story-picture-remove')?.click();
+          expect(await until(() => !$('.story-pictures') && ta().value.trimEnd() === plain.trimEnd()), 'the bin takes the picture out and leaves the text as it was');
+          await tick(150);
         }
         // Narrow window: the proposals stack below the editor and every pane still fits.
         await window.lore.smokeResize(1024, 640);
@@ -2556,6 +2593,16 @@ export function App() {
             const off = Math.abs(mark.top + mark.height / 2 - (name.top + name.height / 2));
             expect(!$('.start-hero p') && !/Write the worlds|Point at a book/.test($('.start')!.innerText) && $('.shelf-hint')!.getBoundingClientRect().width <= 1, 'the library header has no subtitle and the shelf no visible hint');
             expect(off <= 2 && name.height < parseFloat(getComputedStyle($('.start-hero h1')!).fontSize), `the Lore-Forge title is centred on its mark (${off.toFixed(1)}px off)`);
+            // The search is one of the actions: at any width it is on the row of the first button, so in a narrow window
+            // it goes under the name with the buttons and never stays alone beside the name.
+            for (const [width, height] of [[1920, 1080], [1280, 720], [1024, 640]] as const) {
+              await window.lore.smokeResize(width, height);
+              window.dispatchEvent(new Event('resize'));
+              await tick(250);
+              const s = $('.library-search')!.getBoundingClientRect(), first = $('.start-actions > button')!.getBoundingClientRect(), start = $('.start')!;
+              expect(!!$('.start-actions > .library-search') && Math.abs(s.top + s.height / 2 - (first.top + first.height / 2)) <= 6 && s.right <= first.left && s.width >= 150 && start.scrollWidth <= start.clientWidth,
+                `at ${width}px the library search is on the row of the buttons (search ${Math.round(s.top)}, button ${Math.round(first.top)}, ${Math.round(s.width)}px wide)`);
+            }
           }
           const type = async (q: string) => { box.value = q; box.dispatchEvent(new Event('input', { bubbles: true })); await tick(120); };
           const names = () => cards().map((c) => c.dataset['name']);

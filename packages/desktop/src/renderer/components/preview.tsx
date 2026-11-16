@@ -139,6 +139,13 @@ function BlockView({ b, dir, doc, i }: { b: Block; dir: string; doc: Doc; i: num
           {b.pins.length > 0 && <ol class="doc-map-legend">{b.pins.map((p) => <li key={p.n}><span class="doc-pin">{p.n}</span> {p.name}</li>)}</ol>}
         </figure>
       );
+      // A chapter's picture: in the text, as wide as the page allows, its caption in italics (or none).
+      if (b.illustration) return (
+        <figure class="doc-figure doc-illustration">
+          <DocImage dir={dir} file={b.file} caption={b.caption} />
+          {b.caption && <figcaption><Inline text={b.caption} /></figcaption>}
+        </figure>
+      );
       return (
         <figure class="doc-figure">
           <DocImage dir={dir} file={b.file} caption={b.caption} />

@@ -16,6 +16,8 @@ Queen Samira was not on her throne. She was sitting on the steps below it with h
 
 Malquor stood. He was a tall, narrow man in a grey silk coat buttoned all the way to his throat, with silver hair combed flat and a ring of keys on his belt that did not make a sound when he moved. He held a ledger against his chest the way other people hold a baby. Mr Camel had seen him at the well many times over the years, counting the buckets as they came up, writing the numbers down in neat grey columns. He had always thought it a strange way to love water.
 
+![Malquor, Steward of Water, with his ledger.](images/story/02-the-steward-of-water/malquor-and-his-ledger.jpg)
+
 "Your Majesty," said Malquor, "honoured council. And a good morning to you, Mr Camel." His voice was polite and very precise, like a knife laid carefully on a plate. "The Singing Well is failing. I have measured it every day for twenty years and I can tell you that this was always going to happen. Every well grows old. Channels silt up. The desert drinks. We must not panic. We must manage."
 
 "Manage how?" said Mr Camel.

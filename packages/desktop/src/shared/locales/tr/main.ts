@@ -13,6 +13,7 @@ export const MAIN: Readonly<Record<string, string>> = {
   'The sample world that comes with the app is not deleted: remove it from the library instead.': 'Uygulamayla gelen örnek dünya silinmez: onun yerine kütüphaneden kaldırın.',
   'Could not move the folder to the trash ({error}). Nothing was deleted.': 'Klasör çöp kutusuna taşınamadı ({error}). Hiçbir şey silinmedi.',
   'Attach {view} image': 'Görsel ekle: {view}',
+  'Choose a picture for the chapter': 'Bölüm için bir resim seçin',
   'Save World Codex PDF': 'Dünya Kodeksi: PDF olarak kaydet',
   'Save Story Book PDF': 'Hikâye Kitabı: PDF olarak kaydet',
   'Save Story Book for Word': 'Hikâye Kitabı: Word için kaydet',
@@ -31,6 +32,8 @@ export const MAIN: Readonly<Record<string, string>> = {
   'Claude Code\'s "claude" command was not found. Copy the command and run it in a terminal instead.': 'Claude Code\'un "claude" komutu bulunamadı. Bunun yerine komutu kopyalayıp bir terminalde çalıştırın.',
   'Choose a picture service first.': 'Önce bir resim servisi seçin.',
   'Paste an API key first.': 'Önce bir API anahtarı yapıştırın.',
+  'Codex is not installed on this computer. Install it, sign in with your ChatGPT plan, then save again.': 'Codex bu bilgisayarda kurulu değil. Kurun, ChatGPT planınızla oturum açın, sonra yeniden kaydedin.',
+  'Codex is not signed in. Run "codex login" in a terminal and sign in with your ChatGPT plan, then save again.': 'Codex’te oturum açılmamış. Bir terminalde "codex login" komutunu çalıştırıp ChatGPT planınızla oturum açın, sonra yeniden kaydedin.',
   "The key works, but {service} offers it no image model. Check the account's access to image generation.": 'Anahtar çalışıyor ama {service} bu anahtara hiçbir görsel modeli sunmuyor. Hesabın görsel üretimine erişimi olup olmadığını denetleyin.',
 
   // updater.ts: a failed install (Linux .deb)
@@ -48,6 +51,7 @@ export const MAIN: Readonly<Record<string, string>> = {
   'Lore-Forge {version} is ready. Restart to update.': 'Lore-Forge {version} hazır. Güncellemek için yeniden başlatın.',
   'Installing the update…': 'Güncelleme kuruluyor…',
   'Could not check for updates: {error}': 'Güncellemeler denetlenemedi: {error}',
+  'Could not download Lore-Forge {version}: {error}': 'Lore-Forge {version} indirilemedi: {error}',
   // updaterOff's reasons and updateErrorText's errors: kept in English in the state, translated by updateText (t(s.offReason), t(s.error)).
   'Updates are off in the smoke test.': 'Smoke testinde güncellemeler kapalı.',
   'Updates are off when running from source.': 'Kaynak koddan çalışırken güncellemeler kapalı.',

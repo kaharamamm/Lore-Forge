@@ -51,7 +51,7 @@ export interface CreateWorldOptions {
 }
 
 /** A picture service for AI-made pictures (Connect AI). */
-export type PictureProvider = 'openai' | 'gemini' | 'xai';
+export type PictureProvider = 'openai' | 'gemini' | 'xai' | 'codex';
 /** An AI app Lore-Forge can add its MCP server to. */
 export interface AiClient {
   id: string;
@@ -72,7 +72,8 @@ export interface AiPictures {
   /** Saved keys, shown as their last four characters only. */
   keys: Partial<Record<PictureProvider, string>>;
   models: Partial<Record<PictureProvider, string>>;
-  providers: { id: PictureProvider; label: string; keyPage: string }[];
+  /** `noKey`: the service takes no API key (ChatGPT through the Codex app); `keyPage` then says how to get that app. */
+  providers: { id: PictureProvider; label: string; keyPage: string; noKey?: boolean }[];
 }
 export interface AiState {
   clients: AiClient[];
@@ -140,7 +141,12 @@ export interface AskChat {
 export interface PictureService {
   service: string;
   model?: string;
+  /** It draws on the user's subscription plan (ChatGPT through Codex), not billed per picture to a key. */
+  plan?: boolean;
 }
+/** The shape of a picture drawn for a chapter: wide (the usual one in a book), square or tall. */
+export type PictureShape = 'landscape' | 'square' | 'portrait';
+
 /** A picture made: its path in the world folder, and how it was made (for its provenance). */
 export interface PictureMade {
   file: string;
@@ -362,6 +368,10 @@ export interface LoreApi {
   pictureService(): Promise<PictureService | null>;
   /** Draw a picture of an entry (one of its looks) in a view, with this prompt; saved into the world folder. */
   pictureMake(dir: string, entryId: string, type: string, view: string, look: string | null, prompt: string): Promise<PictureMade>;
+  /** Draw a picture for a chapter with this prompt, wide, square or tall; saved under images/story/<chapter>/. */
+  chapterPictureMake(dir: string, chapter: string, prompt: string, shape: PictureShape): Promise<PictureMade>;
+  /** Copy a picture file of the user's own in for a chapter (a file dialog); its path in the world folder, or null when cancelled. */
+  chapterPictureImport(dir: string, chapter: string): Promise<string | null>;
   /** Book history: the snapshots of a book, newest first. */
   historyList(dir: string): Promise<HistorySnapshot[]>;
   /** The versions of one file of a book (an entry), newest first. */

@@ -9,6 +9,7 @@ import type { IconName } from '../icons.ts';
 import type { CoverArt } from '../cover.ts';
 import type { BookSettings, Calendar, DropCapStyle, TrimSize } from '../types.ts';
 import type { WorldIndex } from '../world-index.ts';
+import { chapterPictures } from '../story-pictures.ts';
 
 export type Block =
   /**
@@ -29,9 +30,11 @@ export type Block =
   | { kind: 'list'; items: string[] }
   /**
    * `file` is relative to the world folder. With `pins` the picture is a map: drawn as large as the page allows, each
-   * place a numbered disc at its spot, and the places listed by number under it.
+   * place a numbered disc at its spot, and the places listed by number under it. `illustration`: a picture set in the
+   * running text (a chapter's picture line): as wide as the text, its caption small and in italics under it, or no
+   * caption at all.
    */
-  | { kind: 'image'; file: string; caption: string; details: string[]; pins?: MapMark[] }
+  | { kind: 'image'; file: string; caption: string; details: string[]; pins?: MapMark[]; illustration?: boolean }
   /** Ready-to-copy text such as an image prompt; monospace in the PDF, a code block in Markdown. */
   | { kind: 'prompt'; label: string; text: string }
   | { kind: 'box'; title: string; blocks: Block[] }
@@ -183,17 +186,31 @@ export function resolveLinks(text: string, ix: WorldIndex): string {
     });
 }
 
-/** Markdown body -> blocks: paragraphs, `#` headings (level 3), `-`/`*` lists. Links resolved to names. */
+/**
+ * Markdown body -> blocks: paragraphs, `#` headings (level 3), `-`/`*` lists, and a picture for each picture line
+ * (`![caption](path)` on a line of its own, see story-pictures.ts). Links resolved to names.
+ */
 export function bodyBlocks(body: string, ix: WorldIndex): Block[] {
   const out: Block[] = [];
-  for (const chunk of resolveLinks(body, ix).replace(/\r\n/g, '\n').split(/\n\s*\n/)) {
-    const text = chunk.replace(/^\n+|\s+$/g, '');
-    if (!text) continue;
-    const lines = text.split('\n');
-    if (lines.length === 1 && /^#{1,6}\s/.test(text)) out.push({ kind: 'heading', level: 3, text: text.replace(/^#+\s*/, '') });
-    else if (lines.every((l) => /^\s*[-*+]\s+/.test(l))) out.push({ kind: 'list', items: lines.map((l) => l.replace(/^\s*[-*+]\s+/, '')) });
-    else out.push({ kind: 'para', text });
+  const prose = (part: string): void => {
+    for (const chunk of resolveLinks(part, ix).split(/\n\s*\n/)) {
+      const text = chunk.replace(/^\n+|\s+$/g, '');
+      if (!text) continue;
+      const lines = text.split('\n');
+      if (lines.length === 1 && /^#{1,6}\s/.test(text)) out.push({ kind: 'heading', level: 3, text: text.replace(/^#+\s*/, '') });
+      else if (lines.every((l) => /^\s*[-*+]\s+/.test(l))) out.push({ kind: 'list', items: lines.map((l) => l.replace(/^\s*[-*+]\s+/, '')) });
+      else out.push({ kind: 'para', text });
+    }
+  };
+  const text = body.replace(/\r\n/g, '\n');
+  let at = 0;
+  // A picture line ends the paragraph before it and starts a new one after it, with or without empty lines around it.
+  for (const p of chapterPictures(text)) {
+    prose(text.slice(at, p.start));
+    out.push({ kind: 'image', file: p.file, caption: resolveLinks(p.caption, ix), details: [], illustration: true });
+    at = p.end;
   }
+  prose(text.slice(at));
   return out;
 }
 

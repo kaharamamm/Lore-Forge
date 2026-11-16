@@ -113,7 +113,7 @@ function Pictures({ initial, onSaved }: { initial: AiState['pictures']; onSaved:
       setPics(next);
       onSaved(next);
       setKey('');
-      setResult({ tone: 'ok', text: t('Saved. Pictures will be made with {service} {model}.', { service: info?.label, model: check.model }) });
+      setResult({ tone: 'ok', text: info?.noKey ? t('Saved. Pictures will be drawn by Codex on your ChatGPT plan.') : t('Saved. Pictures will be made with {service} {model}.', { service: info?.label, model: check.model }) });
     } finally {
       setWorking(false);
     }
@@ -153,7 +153,16 @@ function Pictures({ initial, onSaved }: { initial: AiState['pictures']; onSaved:
           ))}
         </div>
       </div>
-      {provider !== 'none' && info && (
+      {provider !== 'none' && info?.noKey && (
+        <div class="settings-row">
+          <span class="settings-label" aria-hidden="true" />
+          <p class="muted settings-help ai-no-key">
+            {t('No API key: the Codex app on this computer draws the pictures, signed in with your ChatGPT plan. A picture takes one to two minutes and counts against your plan\'s Codex usage.')}{' '}
+            <a class="ai-get-codex" href={info.keyPage} target="_blank" rel="noreferrer">{t('Get Codex')}</a>
+          </p>
+        </div>
+      )}
+      {provider !== 'none' && info && !info.noKey && (
         <>
           <div class="settings-row">
             <label class="settings-label" for="ai-key">{t('API key')}</label>
@@ -174,7 +183,7 @@ function Pictures({ initial, onSaved }: { initial: AiState['pictures']; onSaved:
       )}
       <div class="ai-pictures-actions">
         {result && <p class={`ai-notice${result.tone === 'error' ? ' is-error' : ''}`} role={result.tone === 'error' ? 'alert' : 'status'}>{result.text}</p>}
-        <button type="button" class="primary small ai-save-pictures" disabled={working || (!dirty && !(provider !== 'none' && savedKey))} onClick={() => void save()}>
+        <button type="button" class="primary small ai-save-pictures" disabled={working || (!dirty && !(provider !== 'none' && (savedKey || info?.noKey)))} onClick={() => void save()}>
           {working ? t('Checking…') : provider === 'none' ? t('Save') : t('Check and save')}
         </button>
       </div>

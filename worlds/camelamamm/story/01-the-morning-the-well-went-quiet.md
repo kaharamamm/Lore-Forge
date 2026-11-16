@@ -8,6 +8,8 @@ Every morning in Camelamamm began with a song, and every morning Mr Camel was aw
 
 He liked to be on the roof of the Patient Kettle before the sun. He would set the brass kettle on its little stove, fold his long legs under him on the warm tiles, and wait. Below him the city lay blue and quiet: the sand-coloured houses with their blue doors, the stepped terraces of palms, the copper dome of the palace on its hill still holding a little of the night. Then, as the first light touched the dome, a low note would rise out of the middle of the city, so deep that he felt it in his hump before he heard it with his ears. It was the Singing Well, drawing up its water from far under the desert, and the whole city woke to it the way a child wakes to its mother humming.
 
+![Before the sun, on the roof of the Patient Kettle.](images/story/01-the-morning-the-well-went-quiet/the-roof-at-dawn.jpg)
+
 The kettle always began to sing a moment later, as if it were answering. Mr Camel had never decided whether that was the kettle's idea or his own.
 
 On the tenth morning of Highheat he folded his legs, set out his glass, and waited, and the well did not sing.

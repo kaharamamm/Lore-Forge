@@ -93,7 +93,7 @@ export function bookSite(world: World, codex: Doc, story: Doc | undefined, opts:
       case 'image':
         files.add(b.file);
         if (b.pins) return map(b.file, b.caption, b.pins, page);
-        return `<figure><img src="${href(b.file)}" alt="${esc(b.caption)}" loading="lazy"><figcaption>${esc(b.caption)}</figcaption></figure>`;
+        return `<figure><img src="${href(b.file)}" alt="${esc(b.caption)}" loading="lazy">${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ''}</figure>`;
       case 'prompt': return `<div class="prompt"><p class="prompt-label">${esc(b.label)}</p><pre>${esc(b.text)}</pre></div>`;
       case 'box': return `<aside class="box"><p class="box-title">${esc(b.title)}</p>${b.blocks.map((x, j) => block(x, page, i * 1000 + j)).join('')}</aside>`;
     }

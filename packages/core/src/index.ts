@@ -23,6 +23,7 @@ export * from './mentions.ts';
 export { applyRename, planRename, turkishEnding, type RenameHit, type RenameResult } from './rename.ts';
 export { findAll, findPattern, replaceFound, textAround, type FindOptions, type Found } from './replace.ts';
 export * from './story.ts';
+export * from './story-pictures.ts';
 export * from './extract.ts';
 export * from './story-check.ts';
 export * from './rules/index.ts';
@@ -44,7 +45,7 @@ export { chapterBrief, type BriefTarget } from './story-brief.ts';
 export { CHAPTER_STATUS_LABELS, chapterCast, chapterNames, chapterStatus, type CastGap, type CastRow } from './story-plan.ts';
 export { bareChapterTitle, chapterTitle, splitManuscript, type ImportedChapter } from './manuscript.ts';
 export * from './publish/doc.ts';
-export { artBrief, mapPrompt, PICTURE_VIEW, picturePrompt, withArtStyle, type ArtBrief } from './publish/art.ts';
+export { artBrief, mapPrompt, PICTURE_VIEW, picturePrompt, scenePrompt, withArtStyle, type ArtBrief, type SceneBrief } from './publish/art.ts';
 export { bookSite, type BookSite, type SiteLabels, type SitePage } from './publish/html.ts';
 export { worldCodex, CODEX_FORMAT_VERSION, type CodexOptions } from './publish/codex.ts';
 /** Old names from before the World Bible became the World Codex (0.3.1); kept so existing callers keep working. */

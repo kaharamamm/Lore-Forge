@@ -60,7 +60,7 @@ The builds are not code-signed (signing needs paid certificates), so the first s
 - **Your files, not a cloud.** A world is a folder of Markdown with YAML front matter. It works offline, lives happily in git, diffs cleanly and can be read by other tools. **Share…** packs a whole book into one file to send to a friend (a double-click opens it), or makes a website of it that opens in any browser, or game data for your engine. Nothing you write leaves your machine unless you connect an AI app or picture service yourself.
 - **Works with your AI.** Ask Claude, Codex, Cursor or another MCP app for a story and it writes the whole book in Lore-Forge: entries, relationships, chapters and pictures, checked for contradictions. Or ask from inside a book: the **Ask AI** tab runs Claude Code or Codex on your own plan and shows each change as it happens.
 - **Built for game worlds.** Custom calendars and eras, partial dates, a LegendKeeper-style timeline, family trees, relationship webs, maps with your places pinned on them, art briefs and reference images for artists and 3D tools. Fields of your own per entry type (HP, damage, rarity) go into game data with their values. An entry can change its look over time (after a war, in old age), each look with its own pictures and 3D models.
-- **From notes to a book.** Write the story chapter by chapter, or import a manuscript from Word, Markdown or plain text, and plan it on a board of chapter cards. Lore-Forge proposes entries from your prose and exports a typeset Story Book (PDF, Word, EPUB e-book or Markdown), with A4 among the trim sizes and Word matching the PDF including the cover.
+- **From notes to a book.** Write the story chapter by chapter, or import a manuscript from Word, Markdown or plain text, and plan it on a board of chapter cards. Put pictures between the paragraphs, your own or drawn by AI from that part of the story and the looks of who is in it. Lore-Forge proposes entries from your prose and exports a typeset Story Book (PDF, Word, EPUB e-book or Markdown), with A4 among the trim sizes and Word matching the PDF including the cover.
 - **Hear your story.** **Read aloud** reads a chapter in one of thirteen English voices that run on your computer, free and without the internet, and **Save audiobook…** turns the whole story into one audio file with chapter marks and the cover. Names are said the way their pronunciation is written.
 
 ## Features
@@ -104,7 +104,7 @@ Lore-Forge works with AI apps that support MCP: Claude Desktop, Claude Code, Cod
 
 The assistant creates a new book on your shelf. It adds characters, places, factions, items and events with their dates and details, the relationships between them and the chapters. Then it runs the consistency checks and fixes what they find. If Lore-Forge is open, you watch the book fill in; afterwards it is an ordinary book that you keep editing. It can also continue or change a book you already have.
 
-Pictures for the entries and the cover use your own key for OpenAI, Google Gemini or xAI Grok, set in **Connect AI → Pictures**. The key stays on your computer. Setup, tools and privacy: [docs/MCP.md](docs/MCP.md).
+Pictures for the entries, the chapters and the cover use your own key for OpenAI, Google Gemini or xAI Grok, or your ChatGPT plan through the Codex app (no key), set in **Connect AI → Pictures**. A key stays on your computer. Setup, tools and privacy: [docs/MCP.md](docs/MCP.md).
 
 ## Quick start
 

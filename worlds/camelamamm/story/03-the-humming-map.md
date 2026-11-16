@@ -1,12 +1,14 @@
 ---
 title: The Humming Map
 order: 3
-date: 10.03.512
+date: "10.03.512"
 ---
 
 The Humming Map lived in a leather tube behind the tea tins, where Mr Camel had put it fourteen years ago and had taken it out, perhaps, twice.
 
 He took it out that night by lamplight on the counter of the Patient Kettle, with the shutters closed and Pip sitting cross-legged on the counter beside it, and unrolled it slowly, because it was old goatskin and he did not want it to crack. It was an arm's length wide. Across it, in fine silver ink, Ozra had drawn the water: dozens of thin silver lines running south from a small green circle that was the Singing Well, branching and joining and branching again, out under the city walls and across the empty gold of the Sunsea, until they gathered together under a cluster of sharp little triangles that she had labelled, in her small stern handwriting, with one word: glass. Under the triangles was a hollow drawn in blue, and over the hollow a tiny key.
+
+![The Humming Map, unrolled by lamplight.](images/story/03-the-humming-map/the-humming-map.jpg)
 
 "It is just a map," said Pip, disappointed.
 

@@ -1,7 +1,10 @@
+import { bodyLinks } from '../links.ts';
 import { lookAt, lookVisual } from '../looks.ts';
-import { VISUAL_FIELDS, type Entry, type EntryType, type Look, type Place } from '../types.ts';
+import { chapterDate } from '../story.ts';
+import { proseOnly } from '../story-pictures.ts';
+import { VISUAL_FIELDS, type Entry, type EntryType, type Look, type Place, type StoryChapter } from '../types.ts';
 import type { WorldIndex } from '../world-index.ts';
-import { showDate } from './doc.ts';
+import { resolveLinks, showDate } from './doc.ts';
 
 export interface ArtBrief {
   /** One ready-to-use text-to-image prompt. */
@@ -162,4 +165,140 @@ export function artBrief(entry: Entry, ix: WorldIndex, look?: Look): ArtBrief | 
     default:
       return undefined;
   }
+}
+
+/** What a picture for a moment in a chapter shows, and the prompt that asks for it. */
+export interface SceneBrief {
+  /** A ready text-to-image prompt (the book's art style is added with withArtStyle). */
+  prompt: string;
+  /** The passage the picture is of, as it went into the prompt. */
+  passage: string;
+  /** The people, places, things and groups in the picture, people first. */
+  shown: Entry[];
+  /** Where it happens, when the text names a place. */
+  place?: Entry;
+  /** Those of `shown` without a word of visual description: the picture service would make their look up. */
+  undescribed: Entry[];
+}
+
+const SCENE_PASSAGE = 900;
+const SCENE_ORDER: Record<EntryType, number> = { character: 0, place: 1, item: 2, faction: 3, event: 4, note: 5 };
+
+/** The paragraphs of a chapter's prose with their places in the text; picture lines are left out. */
+function paragraphs(body: string): { start: number; end: number; text: string }[] {
+  const out: { start: number; end: number; text: string }[] = [];
+  const text = proseOnly(body);
+  for (const m of text.matchAll(/[^\n]+(?:\n(?!\s*\n)[^\n]*)*/g)) {
+    if (m[0].trim()) out.push({ start: m.index, end: m.index + m[0].length, text: m[0].trim() });
+  }
+  return out;
+}
+
+/** One entry as the picture must show it: who or what it is, then its visual description in the look that applies. */
+function sceneLine(e: Entry, ix: WorldIndex, when: ReturnType<WorldIndex['date']>): { line: string; described: boolean } {
+  const look = when ? lookAt(e, when, ix) : undefined;
+  const v = lookVisual(e, look);
+  const seen = VISUAL_FIELDS[e.type].filter((f) => v[f.key]?.trim()).map((f) => `${f.label}: ${sentence(v[f.key]!)}`);
+  const d = (k: string) => (typeof e.details?.[k] === 'string' ? (e.details[k] as string).trim() : '');
+  let what = '';
+  if (e.type === 'character') {
+    const races = e.race?.split(',').map((r) => ix.resolve(r.trim())?.name ?? r.trim()).filter(Boolean).join(' and ') ?? '';
+    what = [d('gender'), races, d('occupation')].filter(Boolean).join(' ');
+  }
+  const about = seen.length ? '' : e.summary ? ` ${sentence(e.summary)}` : '';
+  const as = look ? ` As in "${look.name || look.id}"${look.reason?.trim() ? ` (${look.reason.trim().replace(/\.$/, '')})` : ''}.` : '';
+  return { line: `${e.name}${what ? ` (${what})` : ''}.${about}${as}${seen.length ? ` ${seen.join(' ')}` : ''}`, described: seen.length > 0 };
+}
+
+/**
+ * A text-to-image prompt for a picture of one moment in a chapter: the passage itself (the text chosen, else the
+ * paragraph at `at`), then everyone and everything it names with their visual description, each as they look on the
+ * chapter's date, and the place it happens in. A passage that names nobody (only "he" and "she") takes its people
+ * from the nearest paragraph before it that names someone; a passage without a place takes the last place named
+ * before it. The prompt tells the picture service to keep to these descriptions and add no one else. `leaveOut`: ids
+ * of entries the text names but the picture does not show (someone only spoken or thought of, a place on a map).
+ * `include`: ids of entries that are in the scene without being named there (the "she" of the passage). The app and
+ * the AI tools both use it.
+ */
+export function scenePrompt(ix: WorldIndex, chapter: StoryChapter, at: { start: number; end?: number } = { start: 0 }, opts: { leaveOut?: readonly string[]; include?: readonly string[] } = {}): SceneBrief {
+  const body = chapter.body;
+  const paras = paragraphs(body);
+  const from = Math.max(0, Math.min(at.start, body.length));
+  const to = Math.max(from, Math.min(at.end ?? from, body.length));
+  // The paragraph the caret is in; between paragraphs or on a picture line, the one before (else the first).
+  let here = paras.findIndex((p) => from >= p.start && from <= p.end);
+  if (here < 0) here = paras.reduce((best, p, i) => (p.end <= from ? i : best), paras.length ? 0 : -1);
+  const chosen = to > from ? proseOnly(body).slice(from, to).trim() : '';
+  const raw = chosen || (here >= 0 ? body.slice(paras[here]!.start, paras[here]!.end) : '');
+  let passage = resolveLinks(raw, ix).replace(/\s+/g, ' ').trim();
+  if (passage.length > SCENE_PASSAGE) passage = `${passage.slice(0, passage.lastIndexOf(' ', SCENE_PASSAGE))}…`;
+
+  // A name that begins with "The" is often written with a small "the" inside a sentence ("the roof of the Patient
+  // Kettle"): names are matched as written, so those are looked for here.
+  const withArticle = ix.entries.flatMap((e) => [e.name, ...(e.aliases ?? [])].filter((n) => /^The\s+\S/.test(n)).map((n) => ({ id: e.id, re: new RegExp(`(?<![\\p{L}\\p{N}])the\\s+${n.replace(/^The\s+/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}])`, 'gu') })));
+  const namedIn = (text: string): Entry[] => {
+    const found: { at: number; id: string }[] = [];
+    for (const m of ix.mentions.find(text)) if (m.ids.length === 1) found.push({ at: m.start, id: m.ids[0]! });
+    for (const { id, re } of withArticle) for (const m of text.matchAll(re)) found.push({ at: m.index, id });
+    for (const l of bodyLinks(text)) {
+      const e = ix.resolve(l.ref);
+      if (e) found.push({ at: l.index, id: e.id });
+    }
+    const ids = [...new Set(found.sort((a, b) => a.at - b.at).map((f) => f.id))].filter((id) => !opts.leaveOut?.includes(id));
+    return ids.map((id) => ix.byIdOf(id)).filter((e): e is Entry => !!e);
+  };
+  const shown = namedIn(raw).filter((e) => e.type !== 'event' && e.type !== 'note');
+  for (const id of opts.include ?? []) {
+    const e = ix.byIdOf(id);
+    if (e && e.type !== 'event' && e.type !== 'note' && !shown.includes(e)) shown.push(e);
+  }
+  // What came before the passage, nearest first: the start of its own paragraph (when only part of it was chosen),
+  // then the paragraphs before it.
+  const earlier = [
+    ...(chosen && here >= 0 && from > paras[here]!.start ? [body.slice(paras[here]!.start, from)] : []),
+    ...paras.slice(0, Math.max(here, 0)).reverse().map((p) => body.slice(p.start, p.end)),
+  ];
+  // "He lifted the kettle": the people are whoever the nearest text before names.
+  if (!shown.some((e) => e.type === 'character')) {
+    for (const text of earlier.slice(0, 4)) {
+      const people = namedIn(text).filter((e) => e.type === 'character');
+      if (people.length) {
+        shown.push(...people.filter((p) => !shown.includes(p)));
+        break;
+      }
+    }
+  }
+  // Where it happens: a place the passage names, else the last one named before it in the chapter.
+  let place = shown.find((e) => e.type === 'place');
+  for (const text of earlier) {
+    if (place) break;
+    place = namedIn(text).reverse().find((e) => e.type === 'place');
+  }
+  if (place && !shown.includes(place)) shown.push(place);
+  shown.sort((a, b) => SCENE_ORDER[a.type] - SCENE_ORDER[b.type]);
+
+  const when = ix.date(chapterDate(chapter));
+  const lines = new Map(shown.map((e) => [e.id, sceneLine(e, ix, when)]));
+  const list = (type: EntryType): string[] => shown.filter((e) => e.type === type && e !== place).map((e) => `- ${lines.get(e.id)!.line}`);
+  const people = list('character');
+  const things = [...list('item'), ...list('faction'), ...list('place')];
+  const date = showDate(chapterDate(chapter), ix);
+  const parts = [
+    passage ? `Book illustration of this moment in a story: "${passage}"` : `Book illustration for the chapter "${chapter.title}" of a story.`,
+    people.length ? `The people in the picture, each drawn exactly as described here:\n${people.join('\n')}` : undefined,
+    place ? `Where it happens: ${lines.get(place.id)!.line}` : undefined,
+    things.length ? `Also in the picture, as described here:\n${things.join('\n')}` : undefined,
+    `Setting: the world of ${ix.world.manifest.name}${date ? `, ${date}` : ''}.`,
+    shown.length
+      ? 'Keep everyone and everything as described above: the same species, age, build, face, colours and clothing. Add no other named characters and change no one into someone else.'
+      : undefined,
+    'One scene, no panels, no borders. No text, no captions, no watermark.',
+  ];
+  return {
+    prompt: parts.filter(Boolean).join('\n'),
+    passage,
+    shown,
+    ...(place ? { place } : {}),
+    undescribed: shown.filter((e) => !lines.get(e.id)!.described),
+  };
 }

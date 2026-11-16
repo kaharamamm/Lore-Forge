@@ -18,6 +18,7 @@ import { BookLang, Portrait, useImageState } from './cover.tsx';
 import { Dialog } from './dialog.tsx';
 import { ConfirmDialog } from './confirm.tsx';
 import { Select } from './select.tsx';
+import { drawingNote, PictureServiceLine } from './picture-service.tsx';
 import { ZoomControls } from './graphs.tsx';
 
 /** What a place dragged from the list carries. */
@@ -688,14 +689,10 @@ function MapDialog({ dir, world, map, onSave, onDelete, onClose }: {
                 {t("Built from the book's places (the ones in the place it shows) and its art style. Change it as you like.")}{' '}
                 {ownPrompt !== null && <button type="button" class="link" onClick={() => setOwnPrompt(null)}>{t('Build it again')}</button>}
               </span>
-              {service === undefined ? null : service ? (
-                <p class="muted make-picture-service"><Icon name="info" /> {service.model ? t('{service} draws it with {model}, billed to your key.', { service: service.service, model: service.model }) : t('{service} draws it, billed to your key.', { service: service.service })}</p>
-              ) : (
-                <p class="make-picture-service is-off"><Icon name="hazard-sign" /> {t('No picture service is set up. In the library, open Connect AI and add a key under Pictures.')}</p>
-              )}
+              <PictureServiceLine service={service} />
               <div class="map-draw-actions">
                 <button type="button" class="primary small map-draw-go" disabled={drawing || !service || !prompt.trim()} onClick={() => void draw()}><Icon name="magic-swirl" /> {drawing ? t('Drawing…') : t('Draw the map')}</button>
-                {drawing && <span class="make-picture-busy" role="status"><Icon name="cycle" class="ask-spin" /> {t('Drawing. This usually takes 10 to 60 seconds.')}</span>}
+                {drawing && <span class="make-picture-busy" role="status"><Icon name="cycle" class="ask-spin" /> {drawingNote(service)}</span>}
               </div>
             </div>
           )}

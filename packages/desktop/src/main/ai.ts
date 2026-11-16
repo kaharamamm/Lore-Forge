@@ -99,11 +99,12 @@ function picturesState(): AiPictures {
     provider: s.provider ?? 'none',
     keys,
     models: { ...s.models },
-    providers: IMAGE_PROVIDERS.map((p) => ({ id: p, label: PROVIDER_INFO[p].label, keyPage: PROVIDER_INFO[p].keyPage })),
+    providers: IMAGE_PROVIDERS.map((p) => ({ id: p, label: PROVIDER_INFO[p].label, keyPage: PROVIDER_INFO[p].keyPage, ...(PROVIDER_INFO[p].noKey ? { noKey: true } : {}) })),
   };
 }
 
-export function registerAi(defaultWorldsDir: () => string): void {
+/** `codex`: whether Codex is installed and signed in, for the ChatGPT (Codex) picture service (asked afresh). */
+export function registerAi(defaultWorldsDir: () => string, codex: (refresh: boolean) => Promise<{ installed: boolean; signedIn: boolean | null }> = async () => ({ installed: false, signedIn: null })): void {
   ipcMain.handle('aiState', async (): Promise<AiState> => {
     const { launch, unavailable } = mcpLaunch(defaultWorldsDir());
     const claude = await findClaude();
@@ -135,6 +136,13 @@ export function registerAi(defaultWorldsDir: () => string): void {
   ipcMain.handle('aiCheckPictures', async (_e, provider: PictureProvider, key?: string): Promise<PictureCheck> => {
     const p = provider as ImageProvider;
     if (!IMAGE_PROVIDERS.includes(p)) return { ok: false, error: t('Choose a picture service first.') };
+    // ChatGPT (Codex): no key to try. It works when the Codex app is on this computer and signed in.
+    if (PROVIDER_INFO[p].noKey) {
+      const c = await codex(true);
+      if (!c.installed) return { ok: false, error: t('Codex is not installed on this computer. Install it, sign in with your ChatGPT plan, then save again.') };
+      if (c.signedIn === false) return { ok: false, error: t('Codex is not signed in. Run "codex login" in a terminal and sign in with your ChatGPT plan, then save again.') };
+      return { ok: true, model: PROVIDER_INFO[p].fallbackModel, models: [] };
+    }
     const useKey = key?.trim() || readImageSettings(app.getPath('userData')).keys?.[p];
     if (!useKey) return { ok: false, error: t('Paste an API key first.') };
     try {
