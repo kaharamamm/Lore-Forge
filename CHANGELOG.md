@@ -4,6 +4,10 @@ All notable changes to Lore-Forge are listed here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- **New licence.** Lore-Forge is now under the MCVC Games License 1.0 (free to download and use for any purpose, including commercial work; not to change, copy or redistribute without permission). Versions up to 1.2.0 stay under the MIT License.
+
 ### Added
 
 - **Pictures in the chapters.** **Picture…** in the Story puts a picture into the chapter where the caret is, the way a printed book has them: between two paragraphs, as wide as the text, with an optional caption. Use a file of your own, or have the picture service set up in Connect AI draw one. The prompt is built from that part of the chapter and from everyone and everything it names, each with their visual description as they look on the chapter's date, plus the place it happens in and the book's picture style, and it tells the service to keep to them; you can change it first. The dialog says who the picture shows and warns about anyone without a visual description, whose look the service would make up. The picture shows before it goes in, to keep, draw again or drop. Pictures show in the Story Book preview, the PDF, the Word file, the e-book and the website; they are not counted as words, read aloud or checked as text. The AI apps connected to Lore-Forge can illustrate a chapter the same way (`illustrate_chapter`).

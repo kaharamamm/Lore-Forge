@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Local-first desktop app for writing game worlds, lore and characters, with a consistency checker.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "Ahmet Kadir Zengin",
   "homepage": "https://github.com/kaharamamm/Lore-Forge",
   "repository": { "type": "git", "url": "git+https://github.com/kaharamamm/Lore-Forge.git" },

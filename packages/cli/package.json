@@ -2,7 +2,7 @@
   "name": "@lore-forge/cli",
   "version": "1.0.0",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "description": "Headless Lore-Forge commands: lore check, export, codex, book, duplicate, and the MCP server (lore mcp).",
   "repository": {
     "type": "git",

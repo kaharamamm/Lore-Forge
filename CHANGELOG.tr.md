@@ -4,6 +4,10 @@ Lore-Forge'daki tüm önemli değişiklikler burada listelenir. Biçim [Keep a C
 
 ## [Unreleased]
 
+### Değişenler
+
+- **Yeni lisans.** Lore-Forge artık MCVC Games License 1.0 ile sunuluyor (ticari işler dahil her amaçla ücretsiz indirilip kullanılabilir; izinsiz değiştirilemez, kopyalanamaz, dağıtılamaz). 1.2.0 ve önceki sürümler MIT Lisansı altında kalır.
+
 ### Eklenenler
 
 - **Bölümlerde resim.** Hikâye'deki **Resim…** düğmesi, basılı kitaplardaki gibi, imlecin olduğu yere bir resim koyuyor: iki paragrafın arasına, metin genişliğinde, isterseniz bir alt yazıyla. Kendi dosyanızı kullanabilir ya da Yapay zekâ bağla'da kurulan resim servisine çizdirebilirsiniz. Çizim tarifi bölümün o kısmından, orada adı geçen herkesin ve her şeyin bölümün tarihindeki görünüşüyle görsel tanımından, olayın geçtiği yerden ve kitabın resim üslubundan oluşturuluyor ve servise bunlara uymasını söylüyor; çizmeden önce değiştirebilirsiniz. Pencere resimde kimlerin olduğunu gösteriyor ve görsel tanımı olmayanlar için uyarıyor; onların görünüşünü servis kendisi uydurur. Resim bölüme girmeden önce gösteriliyor: bölüme koyabilir, yeniden çizdirebilir ya da vazgeçebilirsiniz. Resimler Hikâye Kitabı önizlemesinde, PDF'te, Word dosyasında, e-kitapta ve web sitesinde çıkıyor; kelime sayılmıyor, sesli okunmuyor ve metin olarak denetlenmiyor. Lore-Forge'a bağlı yapay zekâ uygulamaları da bir bölümü aynı şekilde resimleyebiliyor (`illustrate_chapter`).

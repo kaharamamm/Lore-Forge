@@ -2,7 +2,7 @@
   "name": "@lore-forge/pdf",
   "version": "1.0.0",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "description": "Renders Lore-Forge publish documents (World Codex, Story Book) to PDF with pdfkit and embedded DejaVu fonts.",
   "repository": {
     "type": "git",
