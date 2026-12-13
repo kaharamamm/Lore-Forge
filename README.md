@@ -11,7 +11,7 @@ Every world is a plain folder of Markdown and YAML, checked live for contradicti
 
 [![Latest release](https://img.shields.io/github/v/release/kaharamamm/Lore-Forge?label=release&color=c9963f)](https://github.com/kaharamamm/Lore-Forge/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/kaharamamm/Lore-Forge/total?color=c9963f)](https://github.com/kaharamamm/Lore-Forge/releases)
-[![Licence: MCVC Games License 1.0](https://img.shields.io/badge/licence-MCVC%20Games%201.0-c9963f)](LICENSE)
+[![Licence: MCVC Games License 1.1](https://img.shields.io/badge/licence-MCVC%20Games%201.1-c9963f)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-555)](#download)
 
 [**Download**](#download) · [Features](#features) · [Write with AI](#write-with-an-ai-assistant) · [Quick start](#quick-start) · [User guide](docs/USER-GUIDE.md) · [World format](docs/FORMAT.md)
@@ -194,7 +194,7 @@ Security problems: report them privately, as [SECURITY.md](SECURITY.md) explains
 
 ## Licence and credits
 
-Lore-Forge is free to download and use, for any purpose, under the [MCVC Games License 1.0](LICENSE): you may install, run and read it, but not change, copy or redistribute it without permission. Copyright (c) 2026 Ahmet Kadir Zengin (MCVC Games). Worlds you create are yours; the licence covers Lore-Forge itself, not what you write with it. The sample world Camelamamm is under the same licence as the repository. Versions up to 1.2.0 were published under the MIT License, and copies of them stay under it.
+Lore-Forge is free to download and use, for any purpose, under the [MCVC Games License 1.1](LICENSE) (product details in [NOTICE](NOTICE)): you may install, run and read it, but not change, copy or redistribute it without permission. Copyright (c) 2026 Ahmet Kadir Zengin, doing business as MCVC Games. Worlds you create are yours; the licence covers Lore-Forge itself, not what you write with it. The sample world Camelamamm is under the same licence as the repository. Versions up to 1.2.0 were published under the MIT License, and copies of them stay under it.
 
 - Icons: [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors, CC BY 3.0. Used unchanged except for colour and size.
 - Heading font: Cinzel by Natanael Gama and the Cinzel Project Authors, SIL Open Font License 1.1.

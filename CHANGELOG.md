@@ -6,7 +6,7 @@ All notable changes to Lore-Forge are listed here. The format follows [Keep a Ch
 
 ### Changed
 
-- **New licence.** Lore-Forge is now under the MCVC Games License 1.0 (free to download and use for any purpose, including commercial work; not to change, copy or redistribute without permission). Versions up to 1.2.0 stay under the MIT License.
+- **New licence.** Lore-Forge is now under the MCVC Games License 1.1 (free to download and use for any purpose, including commercial work; not to change, copy or redistribute without permission). Versions up to 1.2.0 stay under the MIT License.
 
 ### Added
 

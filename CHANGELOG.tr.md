@@ -6,7 +6,7 @@ Lore-Forge'daki tüm önemli değişiklikler burada listelenir. Biçim [Keep a C
 
 ### Değişenler
 
-- **Yeni lisans.** Lore-Forge artık MCVC Games License 1.0 ile sunuluyor (ticari işler dahil her amaçla ücretsiz indirilip kullanılabilir; izinsiz değiştirilemez, kopyalanamaz, dağıtılamaz). 1.2.0 ve önceki sürümler MIT Lisansı altında kalır.
+- **Yeni lisans.** Lore-Forge artık MCVC Games License 1.1 ile sunuluyor (ticari işler dahil her amaçla ücretsiz indirilip kullanılabilir; izinsiz değiştirilemez, kopyalanamaz, dağıtılamaz). 1.2.0 ve önceki sürümler MIT Lisansı altında kalır.
 
 ### Eklenenler
 
