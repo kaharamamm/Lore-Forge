@@ -1679,6 +1679,9 @@ export function App() {
           $<HTMLButtonElement>('.cover-editor .recent-picture.is-upload')!.click();
           expect(await until(() => !!$('.cover-editor-preview .cover-art image') && $<HTMLElement>('.cover-editor .spine-sample')!.style.background !== spineBefore), `a recent upload becomes the cover picture and the spine follows its left edge (${spineBefore} -> ${$<HTMLElement>('.cover-editor .spine-sample')!.style.background})`);
           expect(/left edge/.test($('.cover-editor .spine-fields + .font-note')?.textContent ?? ''), 'the spine note says it follows the picture');
+          expect(!!$('.cover-editor-preview .image-only') && !$('.cover-editor-preview .cover-title, .cover-editor-preview .cover-emblem, .cover-editor-preview .cover-frame'), 'a chosen cover shows the picture alone');
+          [...document.querySelectorAll<HTMLButtonElement>('.cover-editor button')].find((b) => b.textContent === 'No picture')!.click();
+          expect(await until(() => !!$('.cover-editor-preview .cover-title') && !!$('.cover-editor-preview .cover-emblem')), 'removing the picture restores the design');
           // Title font: searchable, grouped, each name in its own font, keyboard to pick.
           $<HTMLButtonElement>('.cover-editor .font-button')!.click();
           expect(await until(() => document.activeElement === $('.font-popover .font-search')), 'the font picker opens with its search box focused');

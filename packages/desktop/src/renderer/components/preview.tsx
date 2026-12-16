@@ -80,11 +80,11 @@ export function CoverSheet({ doc, dir }: { doc: Doc; dir: string }) {
       <span class="world-cover"><WorldCover art={c.art} image={image} /></span>
       {/* A title with a chosen place sits there, as in the PDF; the subtitle and lines stay where they are. */}
       {c.art.showTitle && c.art.titlePos && <p class={`sheet-title is-placed title-${c.art.titleStyle}${c.art.font ? ' has-font' : ''}`} style={{ color: c.art.titleColor, ...titleFont(c.art), ...titlePlace(c.art) }}>{c.title}</p>}
-      <div class="sheet-cover-text">
+      {!(c.art.imageOnly && image) && <div class="sheet-cover-text">
         {c.art.showTitle && !c.art.titlePos && <p class={`sheet-title title-${c.art.titleStyle}${c.art.font ? ' has-font' : ''}`} style={{ color: c.art.titleColor, ...titleFont(c.art) }}>{c.title}</p>}
         <p class="sheet-sub">{c.subtitle}</p>
         {c.lines.map((l, i) => <p key={i} class="sheet-cover-line">{l.replace(/\*\*/g, '')}</p>)}
-      </div>
+      </div>}
     </section>
   );
 }

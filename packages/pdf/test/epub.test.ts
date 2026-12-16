@@ -71,7 +71,11 @@ test('the Story Book as an EPUB: mimetype first and stored, contents, cover, cha
 
 test('without a cover picture the e-book starts at the title page, and a missing picture becomes a note', async () => {
   const world = await loadWorld(sample);
-  const doc = storyBook(world);
+  const selected = await renderEpub(storyBook(world), sample);
+  const illustrated = unzipSync(selected.bytes);
+  assert.ok(illustrated['OEBPS/images/cover.png']?.length);
+  assert.match(strFromU8(illustrated['OEBPS/content.opf']!), /properties="cover-image"/);
+  const doc = storyBook({ ...world, manifest: { ...world.manifest, cover: { image: 'none' } } });
   doc.blocks.push({ kind: 'image', file: 'images/nowhere/gone.png', caption: 'Gone', details: [] }, { kind: 'image', file: 'images/x/model.bmp', caption: 'Old', details: [] });
   const r = await renderEpub(doc, sample, {});
   const files = unzipSync(r.bytes);

@@ -123,6 +123,15 @@ export function Portrait({ entry, raceName, size = 'sm' }: { entry: Entry; raceN
 export function WorldCover({ art, image, title }: { art: CoverArt; image?: string | null; title?: string }) {
   const lang = useContext(BookLang);
   const font = titleFont(art);
+  if (art.imageOnly && image) {
+    // Fit to the actual shelf or page. Only the blurred edge fill can crop.
+    return (
+      <svg class="cover-art image-only" width="100%" height="100%" aria-hidden="true">
+        <image href={image} width="100%" height="100%" preserveAspectRatio="xMidYMid slice" style={{ filter: 'blur(6px)' }} />
+        <image href={image} width="100%" height="100%" preserveAspectRatio="xMidYMid meet" />
+      </svg>
+    );
+  }
   const emblem = emblemBox(art);
   const id = `cv${hash(`${art.top}${art.bottom}${art.glow}${art.stars[0]?.join() ?? ''}`).toString(36)}`;
   return (

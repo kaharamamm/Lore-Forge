@@ -110,7 +110,9 @@ export function bookSite(world: World, codex: Doc, story: Doc | undefined, opts:
     : '';
   const page = (file: string, doc: Doc): SitePage => {
     const toc = doc.blocks.flatMap((b, i) => (b.kind === 'heading' && (b.toc || b.opener) && b.level <= 2 ? [{ level: b.level, text: b.text, id: b.anchor ?? `part-${i}` }] : []));
-    const head = art
+    const head = art?.imageOnly && art.image
+      ? `<header><img style="display:block;width:100%;max-height:90vh;object-fit:contain" src="${href(art.image)}" alt="${esc(doc.cover.title)}">${nav(file)}</header>`
+      : art
       ? `<header class="cover" style="--top:${art.top};--bottom:${art.bottom};--glow:${art.glow};--title:${art.titleColor};--emblem:${art.iconColor}">${art.image ? `<img class="cover-picture" src="${href(art.image)}" alt="" style="opacity:${art.imageOpacity}">` : ''}<div class="cover-text">${art.showEmblem ? icon(art.icon, 'emblem') : ''}<h1>${esc(doc.cover.title)}</h1><p class="subtitle">${esc(doc.cover.subtitle)}</p></div>${nav(file)}</header>`
       : `<header class="cover plain"><div class="cover-text"><h1>${esc(doc.cover.title)}</h1><p class="subtitle">${esc(doc.cover.subtitle)}</p></div>${nav(file)}</header>`;
     const contents = toc.length ? `<nav class="contents" aria-label="${esc(opts.labels.contents)}"><p>${esc(opts.labels.contents)}</p><ul>${toc.map((h) => `<li class="l${h.level}"><a href="#${esc(h.id)}">${esc(h.text)}</a></li>`).join('')}</ul></nav>` : '';

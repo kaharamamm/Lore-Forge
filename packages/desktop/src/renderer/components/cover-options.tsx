@@ -6,6 +6,7 @@ import { Popover } from './popover.tsx';
 
 /** "Show title on cover" and "Show emblem on cover": both on unless world.json says false. The spine keeps both. */
 export function CoverSwitches({ art, set }: { art: CoverArt; set: (patch: Partial<WorldCoverSettings>) => void }) {
+  if (art.imageOnly) return null;
   return (
     <fieldset class="field cover-switches">
       <legend class="field-label">{t('On the cover')}</legend>

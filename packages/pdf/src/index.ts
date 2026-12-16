@@ -691,9 +691,13 @@ class Layout {
         pdf.rect(0, 0, W, H).clip();
         pdf.opacity(art.imageOpacity);
         const img = (pdf as unknown as { openImage(src: Buffer): { width: number; height: number } }).openImage(pic.data);
-        const s = Math.max(W / img.width, H / img.height);
+        const s = (art.imageOnly ? Math.min : Math.max)(W / img.width, H / img.height);
         pdf.image(img as unknown as Buffer, (W - img.width * s) / 2, (H - img.height * s) / 2, { width: img.width * s, height: img.height * s });
         pdf.restore();
+        if (art.imageOnly) {
+          pdf.restore();
+          return;
+        }
       } catch { pdf.restore(); /* an unreadable picture leaves the plain gradient */ }
     }
     const [glow, glowA] = fill(art.glow);

@@ -106,7 +106,7 @@ test('no empty boxes: emoji the PDF font cannot draw are dropped, the words stay
 
 test('cover fonts: a bundled font is embedded, a missing one falls back to DejaVu with a note, hidden titles skip it', async () => {
   const world = await loadWorld(example);
-  const withCover = (cover: Record<string, unknown>) => ({ ...world, manifest: { ...world.manifest, cover: { ...world.manifest.cover, ...cover } } });
+  const withCover = (cover: Record<string, unknown>) => ({ ...world, manifest: { ...world.manifest, cover: { ...world.manifest.cover, image: 'none', ...cover } } });
   const names = (pdf: Buffer) => [...pdf.toString('latin1').matchAll(/\/BaseFont \/[A-Z]{6}\+([\w-]+)/g)].map((m) => m[1]);
   for (const [family, face] of [['Pirata One', 'PirataOne'], ['Liberation Serif', 'LiberationSerif-Bold'], ['UnifrakturMaguntia', 'UnifrakturMaguntia']] as const) {
     const r = await renderPdf(worldCodex(withCover({ font: family })), { worldDir: example });

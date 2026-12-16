@@ -956,7 +956,7 @@ mark.mention-ambiguous { box-shadow: inset 0 -2px 0 var(--tc), inset 0 -4px 0 tr
 .sheet-cover.has-art.trim-letter { aspect-ratio: 612 / 792; }
 .sheet-cover.has-art .world-cover { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
 .sheet-cover.has-art .cover-frame { display: none; }
-.sheet-cover.has-art::before, .sheet-cover.has-art::after { content: ''; position: absolute; z-index: 1; pointer-events: none; border: solid #e0bd6a; }
+.sheet-cover.has-art:not(:has(.image-only))::before, .sheet-cover.has-art:not(:has(.image-only))::after { content: ''; position: absolute; z-index: 1; pointer-events: none; border: solid #e0bd6a; }
 .sheet-cover.has-art::before { inset: 4.17cqw; border-width: 0.35cqw; border-radius: 2.5cqw; opacity: 0.75; }
 .sheet-cover.has-art::after { inset: 6.67cqw; border-width: 0.23cqw; border-radius: 1.67cqw; opacity: 0.35; }
 .sheet-cover-text { position: absolute; top: 56%; left: 0; right: 0; padding: 0 11.7cqw; color: #efe3c4; text-shadow: 0 2px 6px rgb(0 0 0 / 0.85); }
@@ -1435,6 +1435,9 @@ button.danger:hover { background: var(--error-bg); }
 .row-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .shelf { list-style: none; padding: 0; margin: 0; }
 .world-cover { position: relative; display: block; aspect-ratio: 3 / 4; border-radius: 4px 10px 10px 4px; overflow: hidden; box-shadow: var(--shadow), inset 6px 0 10px -6px rgb(0 0 0 / 0.7); }
+.cover-art.image-only { background: #071117; }
+.home-cover:has(.image-only) .home-cover-badge,
+.shelf-book .image-only ~ .world-meta { display: none; }
 .cover-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .cover-frame { fill: none; stroke: var(--gold); stroke-opacity: 0.75; stroke-width: 1.5; }
 .cover-frame.thin { stroke-opacity: 0.35; stroke-width: 1; }

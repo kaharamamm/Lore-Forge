@@ -236,14 +236,14 @@ let say: Translate = english;
 
 const px = (pt: number) => Math.round((pt * 96) / 72);
 /** A picture that fills the page, behind any text. */
-function fullPage(data: Uint8Array, type: 'png' | 'jpg', w: number, h: number, name: string): Paragraph {
+function fullPage(data: Uint8Array, type: 'png' | 'jpg', w: number, h: number, name: string, dx = 0, dy = 0): Paragraph {
   return new Paragraph({
     spacing: { before: 0, after: 0 },
     children: [new ImageRun({
       type,
       data,
       transformation: { width: px(w), height: px(h) },
-      floating: { horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: 0 }, verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: 0 }, behindDocument: true, allowOverlap: true, lockAnchor: true, wrap: { type: TextWrappingType.NONE } },
+      floating: { horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: Math.round(dx * 12700) }, verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: Math.round(dy * 12700) }, behindDocument: true, allowOverlap: true, lockAnchor: true, wrap: { type: TextWrappingType.NONE } },
       altText: { name, description: name, title: name },
     })],
   });
@@ -259,6 +259,11 @@ function coverPage(doc: Doc, worldDir: string, w: number, h: number, png: Uint8A
   if (pic && 'data' in pic) {
     const size = imageSize(pic.data, pic.type === 'png' ? '.png' : '.jpg');
     if (size) {
+      if (art?.imageOnly) {
+        const scale = Math.min(w / size.w, h / size.h);
+        const width = size.w * scale, height = size.h * scale;
+        return [fullPage(pic.data, pic.type, width, height, c.title, (w - width) / 2, (h - height) / 2)];
+      }
       // Cover the page like the PDF does (centre crop is Word's to do: scale to fill, overflow is clipped by the page).
       const s = Math.max(w / size.w, h / size.h);
       out.push(fullPage(pic.data, pic.type, size.w * s, size.h * s, say('Cover: {title}', { title: c.title })));

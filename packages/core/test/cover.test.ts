@@ -28,7 +28,13 @@ test('cover art: generated from the world id, chosen settings win, pictures can 
   assert.equal(b.titleColor, '#ffcc00');
   assert.equal(b.image, undefined);
   assert.equal(coverArt('w1', {}, 'images/x.png').image, 'images/x.png', 'the world picture is the fallback');
-  assert.equal(coverArt('w1', { image: 'images/cover-a.png' }, 'images/x.png').imageOpacity, 0.9);
+  const chosen = coverArt('w1', { image: 'images/cover-a.png', icon: 'castle', showTitle: true }, 'images/x.png');
+  assert.equal(chosen.imageOpacity, 1);
+  assert.equal(chosen.imageOnly, true);
+  assert.equal(chosen.showTitle, false);
+  assert.equal(chosen.showEmblem, false);
+  assert.equal(chosen.icon, 'castle', 'keep the spine setting');
+  assert.equal(coverArt('w1', {}, 'images/x.png').showTitle, true, 'an automatic entry picture still needs a title');
   assert.equal(coverArt('w1', { icon: 'not-an-icon', titleStyle: 'gothic' as never }).titleStyle, 'display', 'unknown values fall back');
   assert.ok(worldCoverArt(world([])).icon);
 });

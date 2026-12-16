@@ -143,7 +143,7 @@ export function CoverEditor({ dir, world, onSave, onClose }: { dir: string; worl
         <div class="cover-editor-body">
           <div class="cover-editor-preview" onPointerDown={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop}>
             <span class="world-cover" aria-hidden="true"><WorldCover art={art} image={image} title={world.manifest.name} /></span>
-            <p class="muted font-note">{t('Drag the title or the emblem to move it.')}</p>
+            {!art.imageOnly && <p class="muted font-note">{t('Drag the title or the emblem to move it.')}</p>}
           </div>
           <div class="cover-editor-fields">
             <fieldset class="field cover-group">
@@ -172,7 +172,7 @@ export function CoverEditor({ dir, world, onSave, onClose }: { dir: string; worl
               <legend class="field-label">{t('Emblem')}</legend>
               <IconPicker label={t('Emblem')} class="cover-emblems" choices={EMBLEM_CHOICES} value={art.icon} none={t('No emblem')} onPick={(name) => set({ icon: name ?? 'none' })} />
               <ColorField label={t('Emblem colour')} value={art.iconColor} onChange={(c) => set({ iconColor: c })} />
-              <label class="check"><input type="checkbox" class="show-emblem" checked={art.showEmblem} onChange={(e) => set({ showEmblem: e.currentTarget.checked ? undefined : false })} /> {t('Show emblem on cover')}</label>
+              <label class="check"><input disabled={art.imageOnly} type="checkbox" class="show-emblem" checked={art.showEmblem} onChange={(e) => set({ showEmblem: e.currentTarget.checked ? undefined : false })} /> {t('Show emblem on cover')}</label>
               <PositionField label={t('Emblem')} which="emblem" value={draft.emblemPos} onChange={(p) => set({ emblemPos: p })} />
             </fieldset>
             <fieldset class="field cover-group">
@@ -181,7 +181,7 @@ export function CoverEditor({ dir, world, onSave, onClose }: { dir: string; worl
               <ColorField label={t('Title colour')} value={art.titleColor} onChange={(c) => set({ titleColor: c })} />
               {draft.font && fontOk === false && <p class="muted font-note" role="status"><Icon name="info" /> {t('“{font}” is not installed on this computer, so covers use the {style} lettering. The choice is kept for computers that have it.', { font: draft.font, style: t(TITLE_STYLE_LABELS[art.titleStyle]) })}</p>}
               {draft.font && fontOk && !bundledFont(draft.font) && <p class="muted font-note">{t('A system font: the PDF embeds it when it is a TrueType or OpenType file, else it uses DejaVu.')}</p>}
-              <label class="check"><input type="checkbox" class="show-title" checked={art.showTitle} onChange={(e) => set({ showTitle: e.currentTarget.checked ? undefined : false })} /> {t('Show title on cover')}</label>
+              <label class="check"><input disabled={art.imageOnly} type="checkbox" class="show-title" checked={art.showTitle} onChange={(e) => set({ showTitle: e.currentTarget.checked ? undefined : false })} /> {t('Show title on cover')}</label>
               <PositionField label={t('Title')} which="title" value={draft.titlePos} onChange={(p) => set({ titlePos: p })} />
               <p class="muted font-note">{t('The title always stays on the spine.')}</p>
             </fieldset>

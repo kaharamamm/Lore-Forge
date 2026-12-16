@@ -9,6 +9,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { inlineRuns, type Block, type Doc } from '@lore-forge/core';
+import { readPicture } from './gif.ts';
 import { chapterParts } from './index.ts';
 import { english, type Translate } from './words.ts';
 
@@ -161,6 +162,11 @@ export async function renderEpub(doc: Doc, worldDir: string, options: EpubOption
   };
   for (const b of doc.blocks) await block(b);
 
+  const art = doc.cover.art;
+  const pic = !options.cover && art?.imageOnly && art.image ? readPicture(join(worldDir, art.image)) : undefined;
+  const cover = options.cover ?? (pic && 'data' in pic ? pic.data : undefined);
+  const jpeg = pic && 'data' in pic && pic.type === 'jpg';
+  const coverFile = jpeg ? 'images/cover.jpg' : 'images/cover.png';
   const title = doc.cover.title || doc.title;
   const author = options.author?.trim();
   const id = `urn:lore-forge:${(options.id ?? title).toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`;
@@ -177,9 +183,9 @@ export async function renderEpub(doc: Doc, worldDir: string, options: EpubOption
 </container>
 `);
   files['OEBPS/style.css'] = strToU8(CSS);
-  if (options.cover) {
-    files['OEBPS/images/cover.png'] = [options.cover, { level: 0 }];
-    files['OEBPS/cover.xhtml'] = strToU8(xhtml(lang, title, `<section class="cover" epub:type="cover"><img src="images/cover.png" alt="${esc(title)}"/></section>`, 'style.css'));
+  if (cover) {
+    files['OEBPS/' + coverFile] = [cover, { level: 0 }];
+    files['OEBPS/cover.xhtml'] = strToU8(xhtml(lang, title, `<section class="cover" epub:type="cover"><img src="${coverFile}" alt="${esc(title)}"/></section>`, 'style.css'));
   }
   for (const s of sections) files[`OEBPS/${s.file}`] = strToU8(xhtml(lang, s.title || title, s.body.join('\n')));
   for (const p of pictures.values()) files[`OEBPS/images/${p.name}`] = [p.data, { level: 0 }];
@@ -191,7 +197,7 @@ ${chapters.map((s) => `<li><a href="${s.file}">${esc(s.title)}</a></li>`).join('
 </nav>
 <nav epub:type="landmarks" hidden="">
 <ol>
-${options.cover ? `<li><a epub:type="cover" href="cover.xhtml">${esc(say('Cover'))}</a></li>\n` : ''}${chapters[0] ? `<li><a epub:type="bodymatter" href="${chapters[0].file}">${esc(chapters[0].title)}</a></li>` : ''}
+${cover ? `<li><a epub:type="cover" href="cover.xhtml">${esc(say('Cover'))}</a></li>\n` : ''}${chapters[0] ? `<li><a epub:type="bodymatter" href="${chapters[0].file}">${esc(chapters[0].title)}</a></li>` : ''}
 </ol>
 </nav>`, 'style.css'));
   files['OEBPS/toc.ncx'] = strToU8(`<?xml version="1.0" encoding="utf-8"?>
@@ -207,11 +213,11 @@ ${chapters.map((s, i) => `<navPoint id="n${i + 1}" playOrder="${i + 1}"><navLabe
     '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>',
     '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>',
     '<item id="css" href="style.css" media-type="text/css"/>',
-    ...(options.cover ? ['<item id="cover-image" href="images/cover.png" media-type="image/png" properties="cover-image"/>', '<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>'] : []),
+    ...(cover ? [`<item id="cover-image" href="${coverFile}" media-type="image/${jpeg ? 'jpeg' : 'png'}" properties="cover-image"/>`, '<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>'] : []),
     ...sections.map((s) => `<item id="${s.id}" href="${s.file}" media-type="application/xhtml+xml"/>`),
     ...[...pictures.values()].map((p, i) => `<item id="img${i + 1}" href="images/${p.name}" media-type="${p.type}"/>`),
   ];
-  const spine = [...(options.cover ? ['<itemref idref="cover"/>'] : []), ...sections.map((s) => `<itemref idref="${s.id}"/>`)];
+  const spine = [...(cover ? ['<itemref idref="cover"/>'] : []), ...sections.map((s) => `<itemref idref="${s.id}"/>`)];
   files['OEBPS/content.opf'] = strToU8(`<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="${esc(lang)}">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
@@ -219,7 +225,7 @@ ${chapters.map((s, i) => `<navPoint id="n${i + 1}" playOrder="${i + 1}"><navLabe
 <dc:title>${esc(title)}</dc:title>
 ${author ? `<dc:creator>${esc(author)}</dc:creator>\n` : ''}<dc:language>${esc(lang)}</dc:language>
 <meta property="dcterms:modified">${modified}</meta>
-${options.cover ? '<meta name="cover" content="cover-image"/>\n' : ''}</metadata>
+${cover ? '<meta name="cover" content="cover-image"/>\n' : ''}</metadata>
 <manifest>
 ${manifest.join('\n')}
 </manifest>

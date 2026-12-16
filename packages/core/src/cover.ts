@@ -47,6 +47,8 @@ export interface CoverArt {
   image?: string;
   /** 0.55 for a picture borrowed from an entry, so the frame and title stay readable; stronger for a chosen cover picture. */
   imageOpacity: number;
+  /** A selected, finished cover replaces the entire front design. */
+  imageOnly?: boolean;
   titleStyle: TitleStyle;
   titleColor: string;
   /** Deterministic stars on a 240 x 320 canvas: [x, y, r]. */
@@ -163,14 +165,15 @@ export function coverArt(seed: string, c: WorldCoverSettings = {}, fallbackImage
     icon,
     iconColor: colour(c.iconColor) ?? '#e0bd6a',
     ...(image ? { image } : {}),
-    imageOpacity: chosen ? 0.9 : 0.55,
+    imageOpacity: chosen ? 1 : 0.55,
+    ...(chosen ? { imageOnly: true } : {}),
     titleStyle: TITLE_STYLES.includes(c.titleStyle as TitleStyle) ? (c.titleStyle as TitleStyle) : 'display',
     titleColor: colour(c.titleColor) ?? '#fbf3df',
     stars: starsFor(h, 28),
     spine,
     spineInk: colour(c.spineInk) ?? spineInkFor(spine),
-    showTitle: c.showTitle !== false,
-    showEmblem: c.showEmblem !== false,
+    showTitle: !chosen && c.showTitle !== false,
+    showEmblem: !chosen && c.showEmblem !== false,
     ...(font ? { font } : {}),
     ...(titlePos ? { titlePos } : {}),
     ...(emblemPos ? { emblemPos } : {}),
