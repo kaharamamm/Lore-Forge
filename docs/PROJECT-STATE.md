@@ -16,7 +16,7 @@ Where Lore-Forge stands and what comes next, so work can resume without earlier 
 | Picture services are adapters (`packages/mcp/src/images.ts`, one per service), so a new service is one adapter. | Pictures | |
 | Writing styles, picture styles and New book starts can be saved by the user (`own-presets.json` in the user-data folder) next to the ready ones. | World settings, New book | Editing the ready ones in place: a later update could not change them any more. |
 | Cursor is no longer offered in Connect AI; other apps connect with **Copy the settings**. | Connect AI | |
-| The icons are Lore-Forge's own: drawn for the app, then traced to vectors, carved style, same names as before, so books keep their emblems. No third-party icon credit is needed. | All icons | Keeping the old icon set (it needs a credit line); tracing the old set (not original). |
+| The icons are Lore-Forge's own: drawn for the app, then traced to vectors, carved style, same names as before, so books keep their emblems. No third-party icon credit is needed. Approved by the owner on 21 Dec 2026; the master drawings and vectors are kept in the studio's asset library, not in this repository. | All icons | Keeping the old icon set (it needs a credit line); tracing the old set (not original). |
 | Credits: About shows MCVC Games and Ahmet Kadir Zengin, the library has a footer, the installer metadata names the studio (`© 2026 MCVC Games · Ahmet Kadir Zengin`). Open-source licences sit behind **Open-source licences** in About. Exported books carry no Lore-Forge or studio branding. | About, library, installers | Branding in users' books: the books are theirs. |
 
 ## Build, run and check
@@ -34,5 +34,4 @@ The smoke run prints `SMOKE OK {...}` or `SMOKE FAIL ...` and takes four to six 
 
 ## Open work
 
-- **Icon approval.** The new icons are in the app. Their master drawings and vectors wait for the owner's approval before they are filed in the studio's asset library.
 - **Next release.** A 1.3.0 release with the `[Unreleased]` changes waits for the owner's go-ahead. At release, refresh the README pictures and GIF where they no longer match the app (new icons, About, the footer, the model pickers).
