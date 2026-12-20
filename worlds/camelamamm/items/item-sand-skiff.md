@@ -27,7 +27,7 @@ images:
       tool: Grok Bot image generation
       prompt: Painterly fantasy concept art of The Grumbling Gull, from its visual description
       date: "2026-11-05"
-      rights: Made for the Lore-Forge sample world; MIT like the rest of the repo
+      rights: Made for the Lore-Forge sample world; under the same licence as the rest of the repository
 ---
 
 It creaks, it leaks sand, and it has never once failed to come home.

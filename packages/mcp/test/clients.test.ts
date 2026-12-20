@@ -66,7 +66,7 @@ test('Claude Code gets a user-scope `claude mcp add` line; every app has a confi
   assert.equal(shellLine('claude', ['mcp', 'add', String.raw`C:\Program Files\x.exe`], 'win32'), String.raw`claude mcp add "C:\Program Files\x.exe"`);
   assert.equal(shellLine('claude', ['a b'], 'linux'), "claude 'a b'");
   const defs = clientDefs({ APPDATA: String.raw`C:\Users\Ann\AppData\Roaming` }, 'win32', String.raw`C:\Users\Ann`);
-  assert.deepEqual(defs.map((d) => d.id), ['claude-desktop', 'claude-code', 'codex', 'cursor']);
+  assert.deepEqual(defs.map((d) => d.id), ['claude-desktop', 'claude-code', 'codex']);
   assert.match(defs[0]!.file, /Roaming[\\/]Claude[\\/]claude_desktop_config\.json$/);
   assert.equal(JSON.parse(serversJson(launch)).mcpServers['lore-forge'].command, exe);
 });

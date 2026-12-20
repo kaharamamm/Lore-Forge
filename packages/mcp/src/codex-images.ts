@@ -4,7 +4,7 @@
  * on its standard input and asks for the picture as picture.png there. Codex may only write inside that folder. A
  * picture takes about a minute and counts against the plan's Codex usage.
  */
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
@@ -66,6 +66,28 @@ function newestPicture(dir: string): string | undefined {
 
 interface Run { code: number | null; out: string; err: string; missing: boolean }
 
+/**
+ * Stops a run with everything it started. On Windows Codex runs under cmd.exe (a .cmd launcher), and killing that
+ * leaves Codex itself running and holding the temp folder, so the whole process tree is ended.
+ */
+/** Codex picture runs still going, so the app can stop them when it quits. */
+const runs = new Set<ChildProcess>();
+
+/** Stops every Codex picture run still going (the app calls this when it quits). */
+export function stopCodexRuns(): void {
+  for (const child of runs) stopTree(child);
+  runs.clear();
+}
+
+export function stopTree(child: ChildProcess): void {
+  if (process.platform === 'win32' && child.pid !== undefined) {
+    const k = spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+    k.on('error', () => child.kill());
+    return;
+  }
+  child.kill();
+}
+
 function run(l: CodexLauncher, args: string[], cwd: string, input: string, timeoutMs: number): Promise<Run> {
   return new Promise((done) => {
     let out = '';
@@ -75,11 +97,13 @@ function run(l: CodexLauncher, args: string[], cwd: string, input: string, timeo
       if (ended) return;
       ended = true;
       clearTimeout(timer);
+      runs.delete(child);
       done(r);
     };
     const child = spawn(l.command, [...l.prefix, ...args], { cwd, env: { ...process.env, ...l.env }, windowsHide: true, ...(l.shell ? { shell: true } : {}) });
+    runs.add(child);
     const timer = setTimeout(() => {
-      child.kill();
+      stopTree(child);
       finish({ code: null, out, err: `${err}\nCodex did not finish in ${Math.round(timeoutMs / 1000)} seconds.`, missing: false });
     }, timeoutMs);
     child.stdout?.on('data', (d: Buffer) => { out += d.toString('utf8'); });
@@ -135,6 +159,7 @@ export async function drawWithCodex(prompt: string, aspect: string, launcher: Co
     if (NOT_SIGNED_IN.test(`${why} ${r.err}`)) throw new Error('Codex is not signed in. Run "codex login" in a terminal and sign in with your ChatGPT plan, then try again.');
     throw new Error(`Codex made no picture: ${why.slice(0, 300)}`);
   } finally {
-    await rm(dir, { recursive: true, force: true }).catch(() => {});
+    // Retried: a stopped Codex can hold the folder for a moment on Windows.
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }).catch(() => {});
   }
 }

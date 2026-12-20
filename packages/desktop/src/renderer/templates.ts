@@ -5,6 +5,7 @@
  * settings.
  */
 import { fieldKey, type Calendar, type CustomField, type CustomFieldKind, type EntryType, type IconName, type Month } from '@lore-forge/core';
+import type { OwnStart } from '../shared/api.ts';
 import { t } from '../shared/i18n.ts';
 import { picturePresets, writingPresets } from './presets.ts';
 
@@ -18,7 +19,26 @@ export interface BookTemplate {
   writingStyle?: string;
   artStyle?: string;
   fields?: Partial<Record<EntryType, CustomField[]>>;
-  cover?: { color: string; icon: IconName };
+  cover?: { color: string; icon: IconName | 'none' };
+  /** One the user saved from a book (World settings), which they can remove. */
+  own?: boolean;
+}
+
+/** A start the user saved, as New book shows it: what it brings is said from what it holds. */
+export function ownTemplate(s: OwnStart): BookTemplate {
+  const parts = [
+    s.calendar && t('its calendar'),
+    s.writingStyle && t('its writing style'),
+    s.artStyle && t('its picture style'),
+    s.fields && t('its own fields'),
+    s.cover && t('its cover colour and emblem'),
+  ].filter((x): x is string => !!x);
+  return {
+    id: s.id, name: s.name, own: true,
+    about: parts.length ? t('Your start: {list}.', { list: parts.join(', ') }) : t('Your start, with nothing set.'),
+    ...(s.calendar ? { calendar: s.calendar } : {}), ...(s.writingStyle ? { writingStyle: s.writingStyle } : {}), ...(s.artStyle ? { artStyle: s.artStyle } : {}),
+    ...(s.fields ? { fields: s.fields } : {}), ...(s.cover ? { cover: { color: s.cover.color, icon: s.cover.icon as IconName | 'none' } } : {}),
+  };
 }
 
 /** An era's code from its name: the first letters of its capitalised words, without accents ("Second Age" -> "SA", "İkinci Çağ" -> "IC"). */

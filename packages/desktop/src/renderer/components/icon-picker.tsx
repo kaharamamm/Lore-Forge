@@ -6,7 +6,7 @@ import { Icon } from './icon.tsx';
 const labelOf = (name: IconName) => name.replace(/-/g, ' ');
 
 /**
- * A grid of game-icons with a search box on top. The search matches icon names and keywords (see searchIcons in
+ * A grid of icons with a search box on top. The search matches icon names and keywords (see searchIcons in
  * core), waits for a short pause in typing, and says how many icons it found. Keyboard: Down from the box goes into
  * the grid, Enter in the box picks the first match, arrows/Home/End move in the grid (one Tab stop), Up from the
  * first row goes back to the box, Escape in a non-empty box clears it. `none` adds a "No emblem" choice first.

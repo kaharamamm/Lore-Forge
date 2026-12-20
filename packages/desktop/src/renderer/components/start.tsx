@@ -11,13 +11,14 @@ import { Aura } from './aura.tsx';
 import { ConfirmDialog } from './confirm.tsx';
 import { Dialog } from './dialog.tsx';
 import { ConnectAi } from './connect-ai.tsx';
-import { AboutDialog } from './about.tsx';
+import { AboutDialog, LibraryFooter } from './about.tsx';
 import { fitText } from '../fit.ts';
 import { moveBook, removeKind, type RemoveKind } from '../../shared/library.ts';
 import { AppSettings, reopenSettings } from './settings.tsx';
 import { PatchNotes } from './patch-notes.tsx';
 import { t, tj, tm, tx } from '../i18n.tsx';
-import { bookTemplates, type BookTemplate } from '../templates.ts';
+import { bookTemplates, ownTemplate, type BookTemplate } from '../templates.ts';
+import { useOwnPresets } from '../presets.ts';
 
 /** Shelf key of the blank "New book". */
 /** Changes when the window size changes the book scale, so titles are fitted again. */
@@ -680,8 +681,15 @@ function CreateBook({ worldsDir, onClose, onCreated }: { worldsDir: string; onCl
   const [parent, setParent] = useState(worldsDir);
   const [problem, setProblem] = useState<string | null>(null);
   const [uploads, setUploads] = useState(0);
-  const templates = useMemo(bookTemplates, []);
-  const [template, setTemplate] = useState<BookTemplate>(templates[0]!);
+  const ready = useMemo(bookTemplates, []);
+  const [own, saveOwn] = useOwnPresets();
+  const templates = useMemo(() => [...ready, ...own.starts.map(ownTemplate)], [ready, own.starts]);
+  const [template, setTemplate] = useState<BookTemplate>(ready[0]!);
+  /** Remove one of the user's own starts; the blank start is chosen again when it was the one chosen. */
+  const removeStart = async (id: string) => {
+    await saveOwn({ ...own, starts: own.starts.filter((s) => s.id !== id) });
+    if (template.id === id) setTemplate(ready[0]!);
+  };
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
   /** A template brings its cover colour and emblem too; both can still be changed. */
@@ -735,9 +743,11 @@ function CreateBook({ worldsDir, onClose, onCreated }: { worldsDir: string; onCl
           <div class="field create-template">
             <span class="field-label" id="create-template-label">{t('Start from')}</span>
             <div class="ws-presets create-templates" role="group" aria-labelledby="create-template-label">
-              {templates.map((tp) => <button key={tp.id} type="button" class="ws-preset" aria-pressed={template.id === tp.id} title={tp.about} onClick={() => chooseTemplate(tp)}>{tp.name}</button>)}
+              {templates.map((tp) => <button key={tp.id} type="button" class={`ws-preset${tp.own ? ' is-own' : ''}`} aria-pressed={template.id === tp.id} title={tp.about} onClick={() => chooseTemplate(tp)}>{tp.name}</button>)}
             </div>
-            <p class="hint create-template-about">{template.about}{template.id !== 'blank' && ` ${t('All of it can be changed later in World settings.')}`}</p>
+            <p class="hint create-template-about">{template.about}{template.id !== 'blank' && ` ${t('All of it can be changed later in World settings.')}`}
+              {template.own && <> <button type="button" class="link-button create-remove-start" onClick={() => void removeStart(template.id)}>{t('Remove this start')}</button></>}
+            </p>
           </div>
           <div class="field create-look">
             <div class="create-look-row">
@@ -1108,6 +1118,7 @@ export function StartScreen({ onOpen, error, onTour, highlight = null }: { onOpe
         </ul>
         <p class="sr-only shelf-moved" role="status">{moved}</p>
       </section>
+      <LibraryFooter />
       {dialog?.kind === 'create' && <CreateBook worldsDir={worldsDir} onClose={() => setDialog(null)} onCreated={(dir) => { setDialog(null); onOpen(dir); }} />}
       {dialog?.kind === 'about' && <AboutDialog onClose={() => setDialog(null)} onTour={() => { setDialog(null); onTour(); }} />}
       {dialog?.kind === 'duplicate' && <DuplicateBook dir={dialog.dir} name={dialog.name} onClose={() => setDialog(null)} onDone={(copy) => { setDialog(null); void refresh().then(() => setFresh(copy)); }} />}

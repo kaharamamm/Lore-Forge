@@ -25,7 +25,7 @@ lore duplicate <worldDir> [name] [--into <folder>]   # a copy with a new id; nam
 lore mcp                          # the MCP server for AI apps, on stdin/stdout (see MCP.md)
 ```
 
-`lore mcp` is what AI apps such as Claude Desktop, Claude Code, Codex and Cursor start to write books in Lore-Forge. It is not meant to be typed by hand: it waits for an MCP client on stdin. **Connect AI** in the app sets the apps up; [MCP.md](MCP.md) covers the tools, pictures and settings.
+`lore mcp` is what AI apps such as Claude Desktop, Claude Code and Codex start to write books in Lore-Forge. It is not meant to be typed by hand: it waits for an MCP client on stdin. **Connect AI** in the app sets the apps up; [MCP.md](MCP.md) covers the tools, pictures and settings.
 
 `lore duplicate` copies everything (entries, story, images, 3D models, cover) into a new folder named after the new name, gives the world a new id and makes the copy writable, so it also works on the read-only sample world.
 

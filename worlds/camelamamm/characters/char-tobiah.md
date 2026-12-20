@@ -39,7 +39,7 @@ images:
       tool: Grok Bot image generation
       prompt: Painterly fantasy concept art of Tobiah, from its visual description
       date: "2026-11-05"
-      rights: Made for the Lore-Forge sample world; MIT like the rest of the repo
+      rights: Made for the Lore-Forge sample world; under the same licence as the rest of the repository
 ---
 
 Tobiah owes [[char-mr-camel|Mr Camel]] eleven years of tea. He pays it back by flying his skiff wherever Mr Camel asks, complaining the whole way.

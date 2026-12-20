@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { realpathSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { dirname, resolve } from 'node:path';
+import { dirname, extname, resolve } from 'node:path';
 import { check, report, snapshot, storyBook, TRIMS, worldCodex, WorldFormatError, type TrimSize, type Warning, type World } from '@lore-forge/core';
 import { duplicateWorld, loadWorld } from '@lore-forge/core/node';
 import { writeDocx, writeEpub, writePublication } from '@lore-forge/pdf';
@@ -18,7 +18,7 @@ const USAGE = `Usage:
                                          Copy a world to a new folder with a new name and id
                                          (default name "<name> (copy)", default folder next to the original).
   lore mcp                               Run the Lore-Forge MCP server on stdin/stdout, so AI assistants
-                                         (Claude, Codex, Cursor, ...) can write worlds and stories in Lore-Forge.
+                                         (Claude, Codex, ...) can write worlds and stories in Lore-Forge.
 
 Exit codes: 0 = no errors, 1 = errors found, 2 = bad usage or unreadable world.`;
 
@@ -51,7 +51,7 @@ export async function run(argv: string[], out: (s: string) => void = (s) => proc
     return 2;
   }
   if (cmd === 'duplicate') return duplicate(dir, rest, out);
-  let world;
+  let world: World;
   try {
     world = await loadWorld(resolve(dir));
   } catch (e) {
@@ -67,16 +67,31 @@ export async function run(argv: string[], out: (s: string) => void = (s) => proc
       return 2;
     }
     if (file) {
-      await writeFile(file, json, 'utf8');
+      try {
+        await mkdir(dirname(resolve(file)), { recursive: true });
+        await writeFile(file, json, 'utf8');
+      } catch (e) {
+        out(`lore: cannot write ${file}: ${(e as Error).message}\n`);
+        return 2;
+      }
       out(`Wrote ${file} (${world.entries.length} entries)\n`);
     } else out(json);
     return 0;
   }
   if (cmd === 'codex' || cmd === 'book') {
     const i = Math.max(rest.indexOf('-o'), rest.indexOf('--out'));
-    const file = i >= 0 ? rest[i + 1] : `${world.manifest.id}-${cmd}.pdf`;
-    if (!file) {
+    const named = i >= 0 ? rest[i + 1] : `${world.manifest.id}-${cmd}.pdf`;
+    if (!named) {
       out(USAGE + '\n');
+      return 2;
+    }
+    // The file's type comes from its name: no extension means a PDF; any other than these is refused, so a PDF never
+    // lands in a file called .md or .epub.
+    const file = extname(named) ? named : `${named}.pdf`;
+    const ext = extname(file).toLowerCase();
+    const allowed = cmd === 'book' ? ['.pdf', '.docx', '.epub'] : ['.pdf'];
+    if (!allowed.includes(ext)) {
+      out(`lore: ${cmd === 'book' ? 'the Story Book can be a .pdf, .docx or .epub file' : 'the World Codex is a .pdf file'}, not ${ext}\n`);
       return 2;
     }
     const t = rest.indexOf('--trim');
@@ -86,21 +101,32 @@ export async function run(argv: string[], out: (s: string) => void = (s) => proc
       return 2;
     }
     const doc = cmd === 'codex' ? worldCodex(world) : storyBook(world, trim ? { trim: trim as TrimSize } : {});
-    if (cmd === 'book' && file.toLowerCase().endsWith('.docx')) {
-      await writeDocx(doc, resolve(dir), file);
-      out(`Wrote ${file}\n`);
+    try {
+      await mkdir(dirname(resolve(file)), { recursive: true });
+      return await writeBook();
+    } catch (e) {
+      out(`lore: cannot write ${file}: ${(e as Error).message}\n`);
+      return 2;
+    }
+    async function writeBook(): Promise<number> {
+      const root = resolve(dir!);
+      const book = world;
+      if (cmd === 'book' && ext === '.docx') {
+        await writeDocx(doc, root, file);
+        out(`Wrote ${file}\n`);
+        return 0;
+      }
+      if (cmd === 'book' && ext === '.epub') {
+        const author = book.manifest.book?.author?.trim();
+        const r = await writeEpub(doc, root, file, { id: book.manifest.id, ...(author ? { author } : {}) });
+        out(`Wrote ${r.epub} (${r.chapters} chapters, ${r.pictures} pictures)\n${r.notes.map((n) => `Note: ${n}\n`).join('')}`);
+        return 0;
+      }
+      // The CLI that ships inside the app finds the app's bundled fonts through these (see the lore wrapper scripts).
+      const r = await writePublication(doc, root, file, process.env.LORE_FORGE_FONTS || undefined, process.env.LORE_FORGE_COVER_FONTS || undefined);
+      out(`Wrote ${r.pdf} (${r.pages} pages)\nWrote ${r.md}\n${r.notes.map((n) => `Note: ${n}\n`).join('')}`);
       return 0;
     }
-    if (cmd === 'book' && file.toLowerCase().endsWith('.epub')) {
-      const author = world.manifest.book?.author?.trim();
-      const r = await writeEpub(doc, resolve(dir), file, { id: world.manifest.id, ...(author ? { author } : {}) });
-      out(`Wrote ${r.epub} (${r.chapters} chapters, ${r.pictures} pictures)\n${r.notes.map((n) => `Note: ${n}\n`).join('')}`);
-      return 0;
-    }
-    // The CLI that ships inside the app finds the app's bundled fonts through these (see the lore wrapper scripts).
-    const r = await writePublication(doc, resolve(dir), file, process.env.LORE_FORGE_FONTS || undefined, process.env.LORE_FORGE_COVER_FONTS || undefined);
-    out(`Wrote ${r.pdf} (${r.pages} pages)\nWrote ${r.md}\n${r.notes.map((n) => `Note: ${n}\n`).join('')}`);
-    return 0;
   }
   const r = report(world, check(world));
   if (rest.includes('--json')) out(JSON.stringify(r, null, 2) + '\n');

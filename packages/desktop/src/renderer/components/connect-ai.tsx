@@ -3,6 +3,7 @@ import type { AiClient, AiState, PictureCheck, PictureProvider } from '../../sha
 import { t, tj } from '../i18n.tsx';
 import { Dialog } from './dialog.tsx';
 import { Icon } from './icon.tsx';
+import { Select } from './select.tsx';
 
 type Notice = { tone: 'ok' | 'error'; text: string };
 
@@ -48,12 +49,13 @@ export function ConnectAi({ onClose }: { onClose: () => void }) {
           <section class="settings-section" aria-labelledby="ai-apps">
             <h3 id="ai-apps" class="settings-heading">{t('AI apps')}</h3>
             {state.unavailable && <p class="ai-notice is-error" role="alert">{state.unavailable}</p>}
+            {!state.clients.length && <p class="settings-help muted ai-none">{t('No AI app was found on this computer: Claude Desktop, Claude Code and Codex are connected here once installed. For another app, copy the settings below.')}</p>}
             <ul class="ai-apps">
               {state.clients.map((c) => (
                 <li key={c.id} class={`ai-app${c.connected === 'yes' ? ' is-connected' : ''}`}>
                   <span class="ai-app-name">{c.name}</span>
                   <span class="ai-app-status muted">
-                    {c.connected === 'yes' ? <><Icon name="check-mark" /> {t('Connected')}</> : c.connected === 'elsewhere' ? t('Connected to another copy of Lore-Forge') : c.installed ? t('Not connected') : t('Not found on this computer')}
+                    {c.connected === 'yes' ? <><Icon name="check-mark" /> {t('Connected')}</> : c.connected === 'elsewhere' ? t('Connected to another copy of Lore-Forge') : t('Not connected')}
                   </span>
                   {c.canConnect || c.connected === 'yes' ? (
                     <button type="button" class={c.connected === 'yes' ? 'ghost small ai-disconnect' : 'small ai-connect'} disabled={busy !== null} aria-label={c.connected === 'yes' ? t('Remove Lore-Forge from {app}', { app: c.name }) : t('Connect Lore-Forge to {app}', { app: c.name })}
@@ -89,9 +91,25 @@ function Pictures({ initial, onSaved }: { initial: AiState['pictures']; onSaved:
   const [key, setKey] = useState('');
   const [result, setResult] = useState<Notice | null>(null);
   const [working, setWorking] = useState(false);
+  /** The image models the key can use (asked from the service), the one it would pick by itself, and the choice. */
+  const [list, setList] = useState<{ provider: PictureProvider; models: string[]; best: string } | null>(null);
+  const [chosen, setChosen] = useState('');
   const info = pics.providers.find((p) => p.id === provider);
   const savedKey = provider !== 'none' ? pics.keys[provider] : undefined;
-  const dirty = provider !== pics.provider || key.trim() !== '';
+  const models = list && list.provider === provider ? list : null;
+  const dirty = provider !== pics.provider || key.trim() !== '' || (!!models && !!chosen && chosen !== (pics.models[provider as PictureProvider] ?? models.best));
+  // With a saved key, the service's models are asked for at once, so one can be chosen without pasting the key again.
+  useEffect(() => {
+    setChosen('');
+    if (provider === 'none' || info?.noKey || !savedKey) return;
+    let live = true;
+    void window.lore.aiCheckPictures(provider).then((c) => {
+      if (!live || !c.ok) return;
+      setList({ provider, models: c.models, best: c.model });
+      setChosen(pics.models[provider] && c.models.includes(pics.models[provider]!) ? pics.models[provider]! : c.model);
+    });
+    return () => { live = false; };
+  }, [provider, savedKey]);
 
   const save = async () => {
     setWorking(true);
@@ -109,11 +127,17 @@ function Pictures({ initial, onSaved }: { initial: AiState['pictures']; onSaved:
         setResult({ tone: 'error', text: check.error });
         return;
       }
-      const next = await window.lore.aiSavePictures({ provider, ...(key.trim() ? { key: key.trim() } : {}), model: check.model });
+      // The model chosen in the list when the key offers it, else the one the service would pick.
+      const model = chosen && check.models.includes(chosen) ? chosen : check.model;
+      const next = await window.lore.aiSavePictures({ provider, ...(key.trim() ? { key: key.trim() } : {}), model });
       setPics(next);
       onSaved(next);
       setKey('');
-      setResult({ tone: 'ok', text: info?.noKey ? t('Saved. Pictures will be drawn by Codex on your ChatGPT plan.') : t('Saved. Pictures will be made with {service} {model}.', { service: info?.label, model: check.model }) });
+      if (!info?.noKey) {
+        setList({ provider, models: check.models, best: check.model });
+        setChosen(model);
+      }
+      setResult({ tone: 'ok', text: info?.noKey ? t('Saved. Pictures will be drawn by Codex on your ChatGPT plan.') : t('Saved. Pictures will be made with {service} {model}.', { service: info?.label, model }) });
     } finally {
       setWorking(false);
     }
@@ -172,10 +196,18 @@ function Pictures({ initial, onSaved }: { initial: AiState['pictures']; onSaved:
               <a class="ghost small ai-get-key button-link" href={info.keyPage} target="_blank" rel="noreferrer">{t('Get a key')} <Icon name="plain-arrow" class="point-right" /></a>
             </div>
           </div>
+          {models && models.models.length > 0 && (
+            <div class="settings-row">
+              <span class="settings-label" id="ai-model-label">{t('Model')}</span>
+              <Select class="ai-model" value={chosen || models.best} aria-label={t('Model')}
+                options={[...models.models].sort((a, b) => (a === models.best ? -1 : b === models.best ? 1 : a.localeCompare(b))).map((m) => ({ value: m, label: m === models.best ? t('{model} (newest)', { model: m }) : m }))}
+                onChange={(v) => { setChosen(v); setResult(null); }} />
+            </div>
+          )}
           <div class="settings-row">
             <span class="settings-label" aria-hidden="true" />
             <p id="ai-key-help" class="muted settings-help">
-              {pics.models[provider] ? t('Model: {model}, the newest your key could use when it was checked. Check and save looks for a newer one.', { model: pics.models[provider] }) : t('The newest image model your key can use is found automatically.')}
+              {models ? t('The models your key can use, as {service} lists them now.', { service: info.label }) : pics.models[provider] ? t('Model: {model}, the newest your key could use when it was checked. Check and save looks for a newer one.', { model: pics.models[provider] }) : t('The newest image model your key can use is found automatically. Check and save lists the others to choose from.')}
               {savedKey && <> <button type="button" class="link-button ai-forget" onClick={() => void forget()}>{t('Delete the saved key')}</button></>}
             </p>
           </div>

@@ -28,6 +28,8 @@ export type Block =
   | { kind: 'front'; role: FrontRole; lines: string[] }
   | { kind: 'facts'; rows: [label: string, value: string][] }
   | { kind: 'list'; items: string[] }
+  /** A scene break: a line of its own such as "* * *" in the story, set as a centred mark with space around it. */
+  | { kind: 'break' }
   /**
    * `file` is relative to the world folder. With `pins` the picture is a map: drawn as large as the page allows, each
    * place a numbered disc at its spot, and the places listed by number under it. `illustration`: a picture set in the
@@ -132,6 +134,20 @@ export interface Doc {
    * `rightHand` (for printed books) they start on right-hand pages, with blank pages added where needed.
    */
   print?: { trim: TrimSize; rightHand?: boolean; look?: BookLook };
+  /** The language of the book's own text (BCP 47: "en", "tr"), for hyphenation, capitals and file metadata. */
+  lang?: string;
+  /** The book's author, for the files' metadata. */
+  author?: string;
+}
+
+/**
+ * The language a text is written in, as far as the exports need it: "tr" when the letters only Turkish uses (ğ, ı,
+ * ş, İ) are common enough, else "en".
+ */
+export function textLanguage(text: string): 'tr' | 'en' {
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  const turkish = text.match(/[ğĞıİşŞ]/g)?.length ?? 0;
+  return letters && turkish / letters > 0.005 ? 'tr' : 'en';
 }
 
 export interface InlineRun { text: string; bold: boolean; italic: boolean }
@@ -190,6 +206,9 @@ export function resolveLinks(text: string, ix: WorldIndex): string {
  * Markdown body -> blocks: paragraphs, `#` headings (level 3), `-`/`*` lists, and a picture for each picture line
  * (`![caption](path)` on a line of its own, see story-pictures.ts). Links resolved to names.
  */
+/** A line that only breaks a scene: "* * *", "***", "- - -", "~~~", "###" (three or more of one kind of mark). */
+export const SCENE_BREAK = /^\s*([*#~=_-])(?:\s*\1){2,}\s*$/;
+
 export function bodyBlocks(body: string, ix: WorldIndex): Block[] {
   const out: Block[] = [];
   const prose = (part: string): void => {
@@ -197,7 +216,8 @@ export function bodyBlocks(body: string, ix: WorldIndex): Block[] {
       const text = chunk.replace(/^\n+|\s+$/g, '');
       if (!text) continue;
       const lines = text.split('\n');
-      if (lines.length === 1 && /^#{1,6}\s/.test(text)) out.push({ kind: 'heading', level: 3, text: text.replace(/^#+\s*/, '') });
+      if (lines.length === 1 && SCENE_BREAK.test(text)) out.push({ kind: 'break' });
+      else if (lines.length === 1 && /^#{1,6}\s/.test(text)) out.push({ kind: 'heading', level: 3, text: text.replace(/^#+\s*/, '') });
       else if (lines.every((l) => /^\s*[-*+]\s+/.test(l))) out.push({ kind: 'list', items: lines.map((l) => l.replace(/^\s*[-*+]\s+/, '')) });
       else out.push({ kind: 'para', text });
     }

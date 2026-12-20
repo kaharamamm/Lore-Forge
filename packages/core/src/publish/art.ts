@@ -141,7 +141,8 @@ export function artBrief(entry: Entry, ix: WorldIndex, look?: Look): ArtBrief | 
     case 'event': {
       const place = entry.place ? ix.nameOf(entry.place) : undefined;
       const date = showDate(entry.date, ix);
-      const who = (entry.participants ?? []).map((p) => ix.nameOf(p.id));
+      // Half-filled rows (an empty id, as the editor saves them) name nobody.
+      const who = (entry.participants ?? []).filter((p) => p.id?.trim()).map((p) => ix.nameOf(p.id));
       // Each one as they look on the day: a look that started before the event shows, not the Default one.
       const when = ix.date(entry.date);
       const looks = when ? (entry.participants ?? []).flatMap((p) => {

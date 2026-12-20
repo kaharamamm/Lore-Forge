@@ -218,6 +218,8 @@ export function localizeDoc(doc: Doc, table: Readonly<Record<string, string>>, o
         return { ...b, rows: b.rows.map(([label, value]): [string, string] => [t(label), t(value)]) };
       case 'list':
         return { ...b, items: b.items.map(t) };
+      case 'break':
+        return b;
       case 'image':
         return { ...b, caption: t(b.caption), details: b.details.map(t) };
       case 'prompt':
@@ -231,7 +233,8 @@ export function localizeDoc(doc: Doc, table: Readonly<Record<string, string>>, o
   return {
     ...doc,
     title: t(doc.title),
-    cover: { ...doc.cover, title: t(doc.cover.title), subtitle: t(doc.cover.subtitle), lines: doc.cover.lines.map(t) },
+    // The cover title is the book's own name: "Calendar" stays Calendar even though the app has that word too.
+    cover: { ...doc.cover, title: MADE.has(doc.cover.title) ? t(doc.cover.title) : doc.cover.title, subtitle: t(doc.cover.subtitle), lines: doc.cover.lines.map(t) },
     blocks: doc.blocks.map(block),
   };
 }

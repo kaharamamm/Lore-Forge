@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import type { AskItem } from '../src/shared/api.ts';
 import {
-  aboutLabel, aboutText, bookContext, claudeArgs, cleanAbout, MAX_QUOTE, claudeAuth, claudeCaps, ClaudeReader, codexArgs, codexAuth, codexCaps, codexNative, CodexReader, lostSession, shimScript,
+  aboutLabel, aboutText, bookContext, claudeArgs, cleanAbout, MAX_QUOTE, claudeAuth, claudeCaps, claudeModels, ClaudeReader, codexArgs, codexAuth, codexCaps, codexModels, codexNative, CodexReader, lostSession, shimScript,
   signInProblem, Turn,
 } from '../src/main/ask-stream.ts';
 import { mdBlocks } from '../src/shared/markdown.ts';
@@ -36,7 +36,8 @@ test('Claude Code runs with Lore-Forge tools only, the prompt on stdin, and cont
   const old = claudeArgs({ mcpConfig: 'x', context: 'c', caps: { partial: false, dontAsk: false, settingSources: false } });
   assert.ok(!old.includes('--include-partial-messages') && !old.includes('--permission-mode') && !old.includes('--setting-sources'));
   // What --help says decides the options; without --tools or --strict-mcp-config it is too old.
-  assert.deepEqual(claudeCaps('--mcp-config --strict-mcp-config --tools <tools...> "stream-json" --include-partial-messages "dontAsk" --setting-sources'), caps);
+  assert.deepEqual(claudeCaps('--mcp-config --strict-mcp-config --tools <tools...> "stream-json" --include-partial-messages "dontAsk" --setting-sources'), { ...caps, model: false, effort: false, stdinJson: false });
+  assert.deepEqual(claudeCaps('--mcp-config --strict-mcp-config --tools x "stream-json" --model <model> --effort <level> --input-format <format>'), { partial: false, dontAsk: false, settingSources: false, model: true, effort: true, stdinJson: true });
   assert.equal(claudeCaps('--mcp-config --strict-mcp-config "stream-json"'), null);
 });
 
@@ -56,6 +57,45 @@ test('Codex runs read-only with only the Lore-Forge server (written as TOML), it
   const resume = codexArgs({ server, dir: 'C:\\Books\\Camelamamm', session: 'thread-1', caps: c! });
   assert.deepEqual(resume.slice(0, 3), ['exec', 'resume', 'thread-1']);
   assert.ok(!resume.includes('-C') && resume.at(-1) === '-');
+});
+
+test('The models each tool reports become the Ask AI choice, and the chosen one goes on its command line', () => {
+  // Claude Code's answer to "initialize": its own default first, aliases and full names, effort levels per model.
+  const claude = claudeModels({ models: [
+    { value: 'default', displayName: 'Default (recommended)', description: 'Opus 5.5', supportsEffort: true, supportedEffortLevels: ['low', 'high', 'max'] },
+    { value: 'sonnet', displayName: 'Sonnet 5.5', supportsEffort: true, supportedEffortLevels: ['low', 'medium'] },
+    { value: 'claude-haiku-4-5-20251001', displayName: 'Haiku 4.5' },
+    { value: 'sonnet', displayName: 'again' },
+    { value: 'bad name; rm -rf', displayName: 'x' },
+  ] });
+  assert.deepEqual(claude.map((m) => m.id), ['default', 'sonnet', 'claude-haiku-4-5-20251001']);
+  assert.equal(claude[0]!.isDefault, true);
+  assert.deepEqual(claude[1]!.efforts, ['low', 'medium']);
+  assert.deepEqual(claude[2]!.efforts, []);
+  assert.deepEqual(claudeModels(null), []);
+  // Codex's model/list: hidden ones left out, its default model and default effort kept.
+  const codex = codexModels({ data: [
+    { id: 'gpt-x', model: 'gpt-x', displayName: 'GPT-X', hidden: false, isDefault: true, defaultReasoningEffort: 'medium', supportedReasoningEfforts: [{ reasoningEffort: 'low' }, { reasoningEffort: 'medium' }, { reasoningEffort: 'xhigh' }] },
+    { id: 'old', model: 'old', displayName: 'Old', hidden: true, supportedReasoningEfforts: [] },
+  ] });
+  assert.deepEqual(codex, [{ id: 'gpt-x', label: 'GPT-X', efforts: ['low', 'medium', 'xhigh'], defaultEffort: 'medium', isDefault: true }]);
+
+  const full = { ...caps, model: true, effort: true };
+  const after = (args: string[], flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
+  const c = claudeArgs({ mcpConfig: 'x', context: 'c', caps: full, model: 'sonnet', effort: 'high', session: 's1' });
+  assert.equal(after(c, '--model'), 'sonnet');
+  assert.equal(after(c, '--effort'), 'high');
+  assert.deepEqual(c.slice(-2), ['--resume', 's1'], 'the conversation still continues');
+  // "default" or nothing leaves the choice to Claude Code; an old one without the options gets neither.
+  assert.equal(after(claudeArgs({ mcpConfig: 'x', context: 'c', caps: full, model: 'default' }), '--model'), undefined);
+  assert.equal(after(claudeArgs({ mcpConfig: 'x', context: 'c', caps, model: 'sonnet', effort: 'high' }), '--model'), undefined);
+  assert.equal(after(claudeArgs({ mcpConfig: 'x', context: 'c', caps: full, model: 'a b' }), '--model'), undefined, 'never a name with spaces or shell signs');
+  const cc = codexCaps('--json --skip-git-repo-check', '')!;
+  const x = codexArgs({ server, dir: 'C:\\B', caps: cc, model: 'gpt-x', effort: 'xhigh' });
+  assert.equal(after(x, '-m'), 'gpt-x');
+  assert.ok(x.includes('model_reasoning_effort="xhigh"'));
+  assert.equal(x.at(-1), '-');
+  assert.ok(!codexArgs({ server, dir: 'C:\\B', caps: cc }).includes('-m'));
 });
 
 test('Claude Code stream: text in pieces, a tool call with its input and result, the session and the end', () => {

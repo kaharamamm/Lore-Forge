@@ -8,15 +8,15 @@ import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_proces
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import type { AskAbout, AskAgent, AskAgentId, AskChat, AskItem } from '../shared/api.ts';
+import type { AskAbout, AskAgent, AskAgentId, AskChat, AskItem, AskModel, AskModels } from '../shared/api.ts';
 import { t } from '../shared/i18n.ts';
 import { findClaude, serverLaunch } from './ai.ts';
 import { beginTask, finishTask, setBusy, undoTask } from './book-history.ts';
 import type { Pending } from './history.ts';
 import {
-  aboutLabel, aboutText, bookContext, claudeArgs, cleanAbout, claudeAuth, claudeCaps, ClaudeReader, codexArgs, codexAuth, codexCaps, codexNative, CodexReader, lostSession, SERVER,
+  aboutLabel, aboutText, bookContext, claudeArgs, cleanAbout, claudeAuth, claudeCaps, claudeModels, ClaudeReader, codexArgs, codexAuth, codexCaps, codexModels, codexNative, CodexReader, lostSession, MODEL_NAME, SERVER,
   shimScript, signInProblem, Turn, type ClaudeCaps, type CodexCaps,
 } from './ask-stream.ts';
 
@@ -115,7 +115,7 @@ async function detectClaude(): Promise<Found> {
   const agent: AskAgent = { id: 'claude-code', name: NAMES['claude-code'], installed: false, signedIn: null };
   // Tests: a script that answers like Claude Code.
   const fake = process.env['LORE_FORGE_ASK_SCRIPT'];
-  if (fake) return { agent: { ...agent, installed: true, signedIn: true }, launcher: viaNode(fake), claude: { partial: true, dontAsk: true, settingSources: true } };
+  if (fake) return { agent: { ...agent, installed: true, signedIn: true }, launcher: viaNode(fake), claude: { partial: true, dontAsk: true, settingSources: true, model: true, effort: true } };
   const path = await findClaude();
   const launcher = path ? launcherFor(path, 'claude-code') : undefined;
   if (!launcher) return { agent };
@@ -344,15 +344,16 @@ async function send(dir: string, agentId: AskAgentId, text: string, bookName: st
     pending = await beginTask(c.dir);
     const context = bookContext({ name: bookName || 'Untitled', dir: c.dir, readOnly: c.readOnly, ...(await writingStyleOf(c.dir)) });
     const server = serverLaunch(worldsDir);
+    const pick = (await readChoice())[agentId] ?? {};
     let args: string[];
     if (agentId === 'claude-code') {
       await mkdir(askDir(), { recursive: true });
       const config = join(askDir(), 'lore-forge-mcp.json');
       await writeFile(config, JSON.stringify({ mcpServers: { [SERVER]: server } }, null, 2), 'utf8');
-      args = claudeArgs({ mcpConfig: config, context, ...(c.sessions['claude-code'] ? { session: c.sessions['claude-code'] } : {}), caps: f.claude! });
+      args = claudeArgs({ mcpConfig: config, context, ...(c.sessions['claude-code'] ? { session: c.sessions['claude-code'] } : {}), caps: f.claude!, ...pick });
       reader = new ClaudeReader(turn);
     } else {
-      args = codexArgs({ server, dir: c.dir, ...(c.sessions.codex ? { session: c.sessions.codex } : {}), caps: f.codex! });
+      args = codexArgs({ server, dir: c.dir, ...(c.sessions.codex ? { session: c.sessions.codex } : {}), caps: f.codex!, ...pick });
       // Codex has no option for this: it reads where it is with the first message of a conversation.
       if (!c.sessions.codex) input = `${context}\n\n---\n\n${input}`;
       reader = new CodexReader(turn);
@@ -417,9 +418,135 @@ async function undo(dir: string, task: string, force: boolean): Promise<{ confli
   return r;
 }
 
+// ----------------------------------------------------------------------------------------------- models
+
+/**
+ * Ask a tool for the models it offers, by starting it briefly the way its own apps do: Claude Code answers an
+ * "initialize" control request (no message is sent, so nothing is used up), Codex's app server answers "model/list".
+ * Whatever goes wrong (an old version, no answer in 20 seconds) gives no list: the tool then picks its own model.
+ */
+function probeModels(f: Found): Promise<AskModel[]> {
+  const l = f.launcher;
+  if (!l || !f.agent.installed || process.env['LORE_FORGE_ASK_SCRIPT']) return Promise.resolve([]);
+  const claude = f.agent.id === 'claude-code';
+  if (claude ? !f.claude?.stdinJson : !f.codex) return Promise.resolve([]);
+  const args = claude
+    ? ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--strict-mcp-config', '--tools', '', ...(f.claude!.settingSources ? ['--setting-sources', 'user'] : [])]
+    : ['app-server'];
+  return new Promise((done) => {
+    const env: NodeJS.ProcessEnv = { ...process.env, ...l.env };
+    if (!l.env['ELECTRON_RUN_AS_NODE']) delete env['ELECTRON_RUN_AS_NODE'];
+    let child: ChildProcess;
+    try {
+      child = spawn(l.command, [...l.prefix, ...args], { cwd: tmpdir(), env, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+    } catch {
+      done([]);
+      return;
+    }
+    let out = '';
+    let over = false;
+    const finish = (models: AskModel[]): void => {
+      if (over) return;
+      over = true;
+      clearTimeout(timer);
+      killTree(child);
+      done(models);
+    };
+    const timer = setTimeout(() => finish([]), 20_000);
+    const send = (o: unknown): void => { child.stdin!.write(`${JSON.stringify(o)}\n`); };
+    child.on('error', () => finish([]));
+    child.on('close', () => finish([]));
+    child.stdin!.on('error', () => undefined);
+    child.stdout!.setEncoding('utf8');
+    child.stdout!.on('data', (chunk: string) => {
+      out += chunk;
+      for (let i = out.indexOf('\n'); i >= 0; i = out.indexOf('\n')) {
+        const line = out.slice(0, i).trim();
+        out = out.slice(i + 1);
+        let msg: Record<string, unknown>;
+        try {
+          msg = JSON.parse(line) as Record<string, unknown>;
+        } catch {
+          continue;
+        }
+        if (claude && msg['type'] === 'control_response') {
+          finish(claudeModels((msg['response'] as { response?: unknown } | undefined)?.response));
+        } else if (!claude && msg['id'] === 1) {
+          send({ jsonrpc: '2.0', method: 'initialized' });
+          send({ jsonrpc: '2.0', id: 2, method: 'model/list', params: {} });
+        } else if (!claude && msg['id'] === 2) {
+          finish(codexModels(msg['result']));
+        }
+      }
+    });
+    if (claude) send({ type: 'control_request', request_id: 'lore-forge-models', request: { subtype: 'initialize' } });
+    else send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { clientInfo: { name: 'lore-forge', version: app.getVersion() } } });
+  });
+}
+
+/** Each tool's models, asked once per app session (and again on Check again). */
+const modelLists = new Map<AskAgentId, Promise<AskModel[]>>();
+
+async function modelsOf(agent: AskAgentId, refresh: boolean): Promise<AskModel[]> {
+  let list = refresh ? undefined : modelLists.get(agent);
+  if (!list) {
+    list = detect(refresh).then((all) => { const f = all.get(agent); return f ? probeModels(f) : []; });
+    modelLists.set(agent, list);
+    // A tool that gave no list is asked again next time.
+    void list.then((l) => { if (!l.length && modelLists.get(agent) === list) modelLists.delete(agent); });
+  }
+  return list;
+}
+
+type ModelChoice = Partial<Record<AskAgentId, { model?: string; effort?: string }>>;
+const modelsFile = (): string => join(askDir(), 'models.json');
+
+/** The model and effort chosen for each tool (Ask AI's picker), kept between app sessions. */
+async function readChoice(): Promise<ModelChoice> {
+  try {
+    const raw = JSON.parse(await readFile(modelsFile(), 'utf8')) as Record<string, unknown>;
+    const out: ModelChoice = {};
+    for (const a of ['claude-code', 'codex'] as const) {
+      const v = raw[a] as Record<string, unknown> | undefined;
+      if (!v || typeof v !== 'object') continue;
+      const model = typeof v['model'] === 'string' && MODEL_NAME.test(v['model']) ? v['model'] : undefined;
+      const effort = typeof v['effort'] === 'string' && MODEL_NAME.test(v['effort']) ? v['effort'] : undefined;
+      out[a] = { ...(model ? { model } : {}), ...(effort ? { effort } : {}) };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+async function modelsFor(agent: AskAgentId, refresh: boolean): Promise<AskModels> {
+  if (!isAgent(agent)) throw new Error(t('Unknown AI app {id}.', { id: String(agent) }));
+  const [models, choice] = await Promise.all([modelsOf(agent, refresh), readChoice()]);
+  const c = choice[agent] ?? {};
+  return { models, ...(c.model ? { model: c.model } : {}), ...(c.effort ? { effort: c.effort } : {}) };
+}
+
+/** Choose the model and effort for a tool: one of those it offers, or null for its own default. */
+async function setModel(agent: AskAgentId, model: string | null, effort: string | null): Promise<AskModels> {
+  if (!isAgent(agent)) throw new Error(t('Unknown AI app {id}.', { id: String(agent) }));
+  const models = await modelsOf(agent, false);
+  const m = model ? models.find((x) => x.id === model) : undefined;
+  if (model && !m) throw new Error(t('{agent} does not offer that model any more. Press Check again.', { agent: NAMES[agent] }));
+  const effortOk = effort && (m ? m.efforts : models.find((x) => x.isDefault)?.efforts ?? []).includes(effort);
+  const choice = await readChoice();
+  choice[agent] = { ...(m && !m.isDefault ? { model: m.id } : {}), ...(effortOk ? { effort: effort! } : {}) };
+  await mkdir(askDir(), { recursive: true });
+  const tmp = `${modelsFile()}.${process.pid}.tmp`;
+  await writeFile(tmp, JSON.stringify(choice, null, 2), 'utf8');
+  await rename(tmp, modelsFile());
+  return modelsFor(agent, false);
+}
+
 export function registerAsk(defaultWorldsDir: () => string, data?: () => string): void {
   if (data) dataDir = data;
   ipcMain.handle('askAgents', async (_e, refresh?: boolean): Promise<AskAgent[]> => [...(await detect(!!refresh)).values()].map((f) => f.agent));
+  ipcMain.handle('askModels', (_e, agent: AskAgentId, refresh?: boolean) => modelsFor(agent, !!refresh));
+  ipcMain.handle('askSetModel', (_e, agent: AskAgentId, model: unknown, effort: unknown) => setModel(agent, typeof model === 'string' ? model : null, typeof effort === 'string' ? effort : null));
   ipcMain.handle('askChat', async (_e, dir: string): Promise<AskChat> => shown(await chatOf(dir)));
   ipcMain.handle('askSend', (_e, dir: string, agent: AskAgentId, text: string, bookName: string, about?: unknown) => send(dir, agent, text, bookName, defaultWorldsDir(), about));
   ipcMain.handle('askStop', (_e, dir: string) => stop(dir));

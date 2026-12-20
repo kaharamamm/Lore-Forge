@@ -128,9 +128,18 @@ export function definitelyBefore(a: ParsedDate, b: ParsedDate): boolean {
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 
+/**
+ * The year as written in a dotted date. A month without a day reads as MM.YYYY only when the year has 3+ digits (or
+ * an era code follows), so year 50 of the default era is written 0050: "03.0050", which parseDate reads back the same.
+ */
+function yearText(d: ParsedDate, calendar: Calendar): string {
+  const monthOnly = d.month !== undefined && d.day === undefined && d.era === calendar.defaultEra;
+  return monthOnly && d.year >= 0 && d.year < 100 ? String(d.year).padStart(4, '0') : String(d.year);
+}
+
 /** Plain rendering in the dotted form: "1800", "c. 1800", "03.1920", "12.03.1920" or "312 OK". */
 export function formatDate(d: ParsedDate, calendar: Calendar): string {
-  let s = String(d.year);
+  let s = yearText(d, calendar);
   if (d.month !== undefined) s = `${pad2(d.month)}.${s}`;
   if (d.day !== undefined) s = `${pad2(d.day)}.${s}`;
   if (d.era !== calendar.defaultEra) s += ` ${d.era}`;
@@ -149,7 +158,7 @@ export function formatYearless(r: { day: number; month: number; approx: boolean 
  */
 export function atDate(d: ParsedDate, calendar: Calendar): string {
   const on = d.precision === 'day' && !d.approx;
-  const y = d.era !== calendar.defaultEra ? `${d.year} ${d.era}` : String(d.year);
+  const y = d.era !== calendar.defaultEra ? `${d.year} ${d.era}` : yearText(d, calendar);
   const dd = d.day !== undefined ? pad2(d.day) : undefined;
   const mm = d.month !== undefined ? pad2(d.month) : undefined;
   if (on && dd !== undefined && mm !== undefined) return msg`on ${dd}.${mm}.${y}`;

@@ -24,6 +24,10 @@ All notable changes to Lore-Forge are listed here. The format follows [Keep a Ch
 - **Planning board.** **Board** in the Story shows every chapter as a card with its date, point of view, what happens in it and how far it is (idea, draft, revised or done). Drag the cards to reorder the chapters, and add cards for chapters you have not written yet. Under the cards, a grid shows who is in which chapter and points out a character who goes missing for a long stretch. The AI apps connected to Lore-Forge can plan chapters this way too.
 - **How a name is said.** An entry's **Pronunciation** ("KAM-eh-la-mam": syllables with hyphens, the stressed one in capitals) is how Lore-Forge's voices say the name when they read aloud. **Hear it** plays it, and it shows in the World Codex and on the website. The AI apps connected to Lore-Forge can fill it in.
 - **Ready starts for a new book.** **New book** has **Start from**: Epic fantasy, Fairy tale, Mystery, Horror, Science fiction and Game world, besides Blank. Each brings a calendar that fits (ages, or the everyday calendar with its twelve months), a writing style, a picture style and a cover; Game world also brings custom fields for game data. A Science fiction writing style joins the ready styles in World settings.
+- **Choose the AI model.** In **Ask AI**, pick which model Claude Code or Codex uses and its effort (how hard it thinks). The list comes from the app itself, so a new model shows up without a Lore-Forge update.
+- **Choose the picture model.** With an API key saved, **Connect AI → Pictures** lists every image model the key can use, as the service lists them now, and you can pick one. The newest stays the default.
+- **Your own styles and starts.** In World settings, **+ Save as my style** keeps a writing or picture style for every book on this computer, and **Save as a start for new books…** keeps the book's calendar, styles, fields and cover as a start that **New book** offers. Yours come after the ready ones and can be removed.
+- **Who makes Lore-Forge.** **About** shows Lore-Forge by MCVC Games, made by Ahmet Kadir Zengin, with the licence and notice; the licences of the open-source parts are under **Open-source licences**. The library has a footer with the version, the licence and the source code. Books you export carry no Lore-Forge branding.
 
 ### Changed
 
@@ -34,6 +38,8 @@ All notable changes to Lore-Forge are listed here. The format follows [Keep a Ch
 - In the Story, **Replace…**, **Ask AI** and **Read aloud** always sit on their own line under the chapter title, whatever its length.
 - **Take the tour** also shows the Map, Ask AI, the planning board, and the Story Book and World Codex, and says where Replace, Read aloud, Share… and pronunciations are. It has twelve steps.
 - In Relationships, the cards under the graph (Allies and enemies, Possessions, Events and the others) show each entry in a pill with its picture, as in the sidebar, in place of a name with a coloured line under it. An event's date stays beside its name.
+- **Lore-Forge's own icons.** Every icon in the app, on the covers and in the exported books is now drawn for Lore-Forge. They keep their names, so books keep their emblems.
+- **Connect AI** and **Ask AI** list only the AI apps found on this computer. Cursor is no longer offered in Connect AI; any other app can still be connected with **Copy the settings**.
 
 ### Fixed
 
@@ -46,6 +52,12 @@ All notable changes to Lore-Forge are listed here. The format follows [Keep a Ch
 - With the app in Turkish, an English book's title, chapter titles and names keep their English "I" in the title font (no longer "HUMMİNG"), and with the app in English a Turkish book's keep their "İ". The language is read from the book's own text.
 - On Windows, the `lore` command and Lore-Forge started from a terminal in VS Code or Cursor no longer print a crash reporter error (`registration_protocol_win.cc ... CreateFile`).
 - In the sample world, the Steward of Water is called Malquor again, as in the story, so the Story no longer proposes him as a new character.
+- **Story Book and World Codex exports.** Turkish books hyphenate and capitalise in Turkish (i becomes İ), and a book's language and author go into the PDF, Word and e-book details. Scene breaks print as breaks in every format, a chapter that opens with a quotation mark keeps its drop cap, and a long table of contents no longer runs into the first chapter. Text pasted with hidden control characters prints cleanly.
+- **Undo after Ask AI.** Undo could lose the text a chapter had before an Ask AI task when old history was cleared while the task ran. Lore-Forge keeps it now.
+- **Saving.** A file that cannot be written for any reason other than being locked by another program now says so, where it used to be written in place without its safety copy. Deleting a file while it is being saved waits for the save, a book moved to the bin is no longer watched, and two new books with similar names (Turkish letters included) get folders of their own.
+- **AI apps editing a book.** Two changes from AI apps at the same time no longer overwrite each other, a chapter added between others keeps the order, and a picture larger than 30 MB is refused with a message.
+- Pictures that Codex is still drawing stop when Lore-Forge closes, and installing an update from the `.deb` starts Lore-Forge again.
+- The `lore` command checks the file extension of `-o`, makes the folder it writes into, and ends with an error code when something fails.
 
 ## [1.2.0] - 2026-11-09
 

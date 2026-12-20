@@ -5,7 +5,8 @@ import { Icon } from './icon.tsx';
 import { Select } from './select.tsx';
 import { ColorField } from './color.tsx';
 import { t, tj, tm } from '../i18n.tsx';
-import { picturePresets, writingPresets, type Preset } from '../presets.ts';
+import { picturePresets, useOwnPresets, writingPresets, type Preset } from '../presets.ts';
+import type { OwnStyle } from '../../shared/api.ts';
 
 /** Opens World settings, at the calendar or at the custom fields; null outside a world. Used by the "Known eras" hints and the editor's fields. */
 export const ErasLink = createContext<((at?: 'fields') => void) | null>(null);
@@ -43,14 +44,44 @@ function fieldKeys(rows: readonly FieldRow[]): string[] {
 const num = (s: string) => (s.trim() === '' ? NaN : Number(s));
 
 
-/** The ready styles under a field: a click puts one in the field (the one it holds shows as chosen). */
-function Presets({ presets, value, label, onPick }: { presets: Preset[]; value: string; label: string; onPick: (text: string) => void }) {
+/**
+ * The ready styles under a field, then the user's own: a click puts one in the field (the one it holds shows as
+ * chosen). A style typed in the field can be saved as one of their own, to use in every book; their own can be removed.
+ */
+function Presets({ presets, own, value, label, onPick, onOwn }: { presets: Preset[]; own: OwnStyle[]; value: string; label: string; onPick: (text: string) => void; onOwn: (next: OwnStyle[]) => Promise<void> }) {
+  const [naming, setNaming] = useState<string | null>(null);
+  const text = value.trim();
+  const known = presets.some((p) => p.text === text) || own.some((p) => p.text === text);
+  const keep = async () => {
+    const name = naming?.trim();
+    if (!name || !text) return;
+    await onOwn([...own.filter((p) => p.name.toLocaleLowerCase() !== name.toLocaleLowerCase()), { id: '', name, text }]);
+    setNaming(null);
+  };
   return (
     <div class="ws-presets" role="group" aria-label={label}>
       <span class="muted small">{t('Start from:')}</span>
       {presets.map((p) => (
-        <button key={p.name} type="button" class="ws-preset" aria-pressed={value.trim() === p.text} title={p.text} onClick={() => onPick(p.text)}>{p.name}</button>
+        <button key={p.name} type="button" class="ws-preset" aria-pressed={text === p.text} title={p.text} onClick={() => onPick(p.text)}>{p.name}</button>
       ))}
+      {own.map((p) => (
+        <span key={p.id} class="ws-own">
+          <button type="button" class="ws-preset is-own" aria-pressed={text === p.text} title={p.text} onClick={() => onPick(p.text)}>{p.name}</button>
+          <button type="button" class="ws-own-remove" aria-label={t('Remove your style “{name}”', { name: p.name })} title={t('Remove')} onClick={() => void onOwn(own.filter((x) => x.id !== p.id))}><Icon name="cancel" /></button>
+        </span>
+      ))}
+      {naming === null && text && !known && (
+        <button type="button" class="link-button ws-own-add" onClick={() => setNaming('')}>{t('+ Save as my style')}</button>
+      )}
+      {naming !== null && (
+        <span class="ws-own-name">
+          <input type="text" value={naming} maxLength={60} autoFocus placeholder={t('Name for this style')} aria-label={t('Name for this style')}
+            onInput={(e) => setNaming(e.currentTarget.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void keep(); } else if (e.key === 'Escape') { e.stopPropagation(); setNaming(null); } }} />
+          <button type="button" class="ghost small" disabled={!naming.trim()} onClick={() => void keep()}>{t('Save')}</button>
+          <button type="button" class="ghost small" onClick={() => setNaming(null)}>{t('Cancel')}</button>
+        </span>
+      )}
     </div>
   );
 }
@@ -77,6 +108,10 @@ export function WorldSettings({ world, at, onSave, onClose }: { world: World; at
   const [fieldType, setFieldType] = useState<EntryType>(() => ENTRY_TYPES.find((type) => world.manifest.fields?.[type]?.length) ?? 'character');
   const fieldsHead = useRef<HTMLHeadingElement>(null);
   const [saving, setSaving] = useState(false);
+  const [own, saveOwn] = useOwnPresets();
+  /** Saving this book as a start for new books: the name being typed, and a word once it is saved. */
+  const [startName, setStartName] = useState<string | null>(null);
+  const [startSaved, setStartSaved] = useState<string | null>(null);
   const first = useRef<HTMLTextAreaElement>(null);
   const back = useRef<Element | null>(document.activeElement);
   const usage = useMemo(() => eraUsage(world), [world]);
@@ -139,6 +174,22 @@ export function WorldSettings({ world, at, onSave, onClose }: { world: World; at
     const last = draft.eras.reduce((m, e) => (Number.isFinite(e.start) ? Math.max(m, e.end ?? e.start) : m), 0);
     setEras((rs) => [...rs, { key: seq.current++, id: '', name: '', start: String(last + 1), end: '', color: ERA_COLOURS[rs.length % ERA_COLOURS.length]! }]);
   };
+  /** This book's calendar, styles, fields and cover colour and emblem as a start for new books (New book, Start from). */
+  const saveStart = async () => {
+    const name = startName?.trim();
+    if (!name || problems.length) return;
+    const c = world.manifest.cover;
+    const fieldsNow = draftFields();
+    const writingStyle = style.writingStyle.trim();
+    const artStyle = style.artStyle.trim();
+    await saveOwn({ ...own, starts: [...own.starts.filter((s) => s.name.toLocaleLowerCase() !== name.toLocaleLowerCase()), {
+      id: '', name, calendar: { ...draft, months: draft.months?.length ? draft.months : undefined } as Calendar,
+      ...(writingStyle ? { writingStyle } : {}), ...(artStyle ? { artStyle } : {}), ...(Object.keys(fieldsNow).length ? { fields: fieldsNow } : {}),
+      ...(c?.color && c.icon ? { cover: { color: c.color, icon: c.icon } } : {}),
+    }] });
+    setStartName(null);
+    setStartSaved(t('Saved. “{name}” is now under Start from when you make a new book.', { name }));
+  };
   const save = async () => {
     if (problems.length || saving) return;
     setSaving(true);
@@ -167,14 +218,14 @@ export function WorldSettings({ world, at, onSave, onClose }: { world: World; at
               onInput={(e) => { const v = e.currentTarget.value; setStyle((s) => ({ ...s, writingStyle: v })); }} />
             <span class="hint">{t('Point of view, tense, tone, audience, what to avoid. A short paragraph in your own voice helps too.')}</span>
           </label>
-          <Presets presets={writingPresets()} value={style.writingStyle} label={t('Ready writing styles')} onPick={(text) => setStyle((s) => ({ ...s, writingStyle: text }))} />
+          <Presets presets={writingPresets()} own={own.writing} value={style.writingStyle} label={t('Ready writing styles')} onPick={(text) => setStyle((s) => ({ ...s, writingStyle: text }))} onOwn={(writing) => saveOwn({ ...own, writing })} />
           <label class="field">
             <span class="field-label">{t('Picture style')}</span>
             <input class="ws-art" type="text" value={style.artStyle} placeholder={t('Painterly fantasy concept art, warm desert light')}
               onInput={(e) => { const v = e.currentTarget.value; setStyle((s) => ({ ...s, artStyle: v })); }} />
             <span class="hint">{t('Added to every picture an AI makes for this book, so they look alike.')}</span>
           </label>
-          <Presets presets={picturePresets()} value={style.artStyle} label={t('Ready picture styles')} onPick={(text) => setStyle((s) => ({ ...s, artStyle: text }))} />
+          <Presets presets={picturePresets()} own={own.picture} value={style.artStyle} label={t('Ready picture styles')} onPick={(text) => setStyle((s) => ({ ...s, artStyle: text }))} onOwn={(picture) => saveOwn({ ...own, picture })} />
         </div>
 
         <h3 id="ws-calendar">{t('Calendar')}</h3>
@@ -278,6 +329,22 @@ export function WorldSettings({ world, at, onSave, onClose }: { world: World; at
             <ul>{problems.map((p) => <li key={p}><Icon name="hazard-sign" /> {tm(p)}</li>)}</ul>
           )}
         </div>
+        </div>
+        <div class="ws-start" role="group" aria-label={t('Save as a start for new books')}>
+          {startName === null ? (
+            <button type="button" class="ghost small ws-save-start" disabled={problems.length > 0} onClick={() => { setStartName(world.manifest.name); setStartSaved(null); }}>
+              <Icon name="save" /> {t('Save as a start for new books…')}
+            </button>
+          ) : (
+            <>
+              <input type="text" class="ws-start-name" value={startName} maxLength={60} autoFocus aria-label={t('Name for this start')}
+                onInput={(e) => setStartName(e.currentTarget.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void saveStart(); } else if (e.key === 'Escape') { e.stopPropagation(); setStartName(null); } }} />
+              <button type="button" class="ghost small" disabled={!startName.trim()} onClick={() => void saveStart()}>{t('Save start')}</button>
+              <button type="button" class="ghost small" onClick={() => setStartName(null)}>{t('Cancel')}</button>
+            </>
+          )}
+          <span class="muted small" role="status">{startSaved ?? (startName === null ? t('The calendar, styles, fields and cover colour shown here, for new books to start from.') : '')}</span>
         </div>
         <div class="dialog-actions">
           <span class="muted small spacer">{t('Changing a start year moves every date in that era on the timeline.')}</span>

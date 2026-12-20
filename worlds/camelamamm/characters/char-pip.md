@@ -46,7 +46,7 @@ images:
       tool: Grok Bot image generation
       prompt: Painterly fantasy concept art of Pip, from its visual description
       date: "2026-11-05"
-      rights: Made for the Lore-Forge sample world; MIT like the rest of the repo
+      rights: Made for the Lore-Forge sample world; under the same licence as the rest of the repository
 ---
 
 Pip carries the Queen's letters across [[place-camelamamm|Camelamamm]] faster than anyone, mostly because she never uses the stairs. She thinks [[char-mr-camel|Mr Camel]] is far too slow, and she comes to his tea house every afternoon to tell him so.

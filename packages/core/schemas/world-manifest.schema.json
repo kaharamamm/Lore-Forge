@@ -81,7 +81,7 @@
       "properties": {
         "color": { "type": "string", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$", "description": "Top of the cover gradient." },
         "color2": { "type": "string", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$", "description": "Bottom of the cover gradient; the same as color for a plain cover." },
-        "icon": { "type": "string", "description": "game-icons.net emblem name, or none." },
+        "icon": { "type": "string", "description": "Emblem: one of the app's icon names, or none." },
         "iconColor": { "type": "string", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$" },
         "image": { "type": "string", "description": "Cover picture, relative to the world folder, or none." },
         "titleStyle": { "enum": ["display", "serif", "sans"] },

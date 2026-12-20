@@ -7,7 +7,6 @@ export const MAIN: Readonly<Record<string, string>> = {
   'A world folder has a world.json file. Use "Create world" to start a new one.': 'Dünya klasörlerinde bir world.json dosyası bulunur. Yeni bir dünya başlatmak için "Yeni kitap" seçeneğini kullanın.',
   'Choose a cover picture': 'Kapak resmi seç',
   'Images': 'Görseller',
-  'A world called "{name}" is already in that folder.': 'Bu klasörde "{name}" adlı bir dünya zaten var.',
   'Add a 3D model': '3B model ekle',
   '3D models (glTF, OBJ, FBX)': '3B modeller (glTF, OBJ, FBX)',
   'The sample world that comes with the app is not deleted: remove it from the library instead.': 'Uygulamayla gelen örnek dünya silinmez: onun yerine kütüphaneden kaldırın.',
@@ -126,4 +125,5 @@ export const MAIN: Readonly<Record<string, string>> = {
   'A map needs a picture.': 'Haritanın bir resmi olmalı.',
   'Save the story as an audiobook': 'Hikâyeyi sesli kitap olarak kaydet',
   'Audiobook (Opus)': 'Sesli kitap (Opus)',
+  '{agent} does not offer that model any more. Press Check again.': '{agent} artık bu modeli sunmuyor. Yeniden denetle düğmesine basın.',
 };

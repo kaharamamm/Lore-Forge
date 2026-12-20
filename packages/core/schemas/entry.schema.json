@@ -55,7 +55,7 @@
       "description": "Free-text visual description for art. Usual keys: character appearance/build/clothing/palette/features/props; place architecture/climate/palette/scale; faction emblem/attire/palette; item material/size/details; event scene/mood. Other keys allowed.",
       "additionalProperties": { "type": "string" }
     },
-    "picture": {"type": "object", "description": "Card picture set on the Home page: a game-icons.net icon name, background and accent colours, or an image file (relative to the world folder, also listed in images). Missing parts use the defaults.", "properties": {"icon": {"type": "string"}, "color": {"type": "string", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"}, "accent": {"type": "string", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"}, "image": {"type": "string"}}, "additionalProperties": false},
+    "picture": {"type": "object", "description": "Card picture set on the Home page: an icon name (one of the app's icons), background and accent colours, or an image file (relative to the world folder, also listed in images). Missing parts use the defaults.", "properties": {"icon": {"type": "string"}, "color": {"type": "string", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"}, "accent": {"type": "string", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"}, "image": {"type": "string"}}, "additionalProperties": false},
     "looks": {
       "type": "array",
       "description": "Other looks of the entry over time, besides the Default one (the entry itself): why it looks different, when (dates, an era, after or before an event; any mix narrows it), and the visual description fields that change. Pictures name their look in images[].look; 3D models of a look live in models/<entryId>/<lookId>/.",

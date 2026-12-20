@@ -68,7 +68,8 @@ const count = (sel: string) => document.querySelectorAll(sel).length;
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel);
 
 /** Smoke only: colour emoji in the app's own text (they show as empty boxes where no emoji font is installed). */
-const emojiIn = (el: Element | null) => [...(el as HTMLElement | null)?.innerText.matchAll(/\p{Extended_Pictographic}/gu) ?? []].map((m) => m[0]);
+/** Emoji in an element's text. ©, ® and ™ count as pictographic in Unicode but are plain text signs (the footer's ©). */
+const emojiIn = (el: Element | null) => [...(el as HTMLElement | null)?.innerText.matchAll(/(?![©®™])\p{Extended_Pictographic}/gu) ?? []].map((m) => m[0]);
 
 /** Smoke only: every pane spans from below the top bar to the bottom of the window, and the page itself never scrolls. */
 function paneFit(): string[] {
@@ -475,7 +476,8 @@ export function App() {
           // Panes fill the window at a few sizes.
           for (const [width, height] of [[1920, 1080], [1280, 720], [2560, 1440]] as const) {
             await window.lore.smokeResize(width, height);
-            for (let i = 0; i < 40 && (window.innerWidth !== width || window.innerHeight !== height); i++) await tick(50);
+            // A hidden window can take a few seconds to reach a large size on a busy computer (3 s for 2560 x 1440 seen).
+            for (let i = 0; i < 200 && (window.innerWidth !== width || window.innerHeight !== height); i++) await tick(50);
             await tick(100);
             const bad = paneFit();
             if (window.innerWidth !== width || window.innerHeight !== height) bad.push(`window is ${window.innerWidth}x${window.innerHeight}`);
@@ -1285,7 +1287,9 @@ export function App() {
         $<HTMLButtonElement>('#side-tab-ask')!.click();
         expect(await until(() => !!$('#side-ask:not([hidden]) .ask-compose textarea') && !!$('#side-warnings[hidden] .warnings-panel')), 'the Ask AI tab shows its panel and keeps Warnings');
         expect(Math.abs($('.side-pane')!.getBoundingClientRect().width - sideWidth) < 1, `Ask AI and Warnings are as wide (${Math.round(sideWidth)} px)`);
-        expect(await until(() => document.querySelectorAll('.ask-agents button').length === 2 && !!($('.ask-intro') || $('.ask-you')), 8000), 'Ask AI lists Claude Code and Codex');
+        // Only the AI apps found on this computer are listed.
+        const found = (await window.lore.askAgents()).filter((a) => a.installed).length;
+        expect(await until(() => document.querySelectorAll('.ask-agents button').length === found && !!($('.ask-intro') || $('.ask-you')), 8000), `Ask AI lists the AI apps found on this computer (${found})`);
         expect(paneFit().length === 0, `the side pane fills the window with Ask AI: ${paneFit().join('; ')}`);
         $<HTMLButtonElement>('#side-tab-warnings')!.click();
         expect(await until(() => !!$('#side-warnings:not([hidden]) .warning-section')), 'Warnings comes back');
@@ -1819,10 +1823,11 @@ export function App() {
         }
         {
           const c = (await fromDisk()).manifest.cover ?? {};
-          expect(c.font === 'Uncial Antiqua' && c.spineColor === '#123456' && !('showEmblem' in c) && !('showTitle' in c) && /^images\/cover-\w+\.png$/.test(c.image ?? ''), `font, spine colour, switches and the recent upload are saved: ${JSON.stringify(c)}`);
-          // No picture only hides it: the copied file stays and is offered again as a world picture.
+          // The upload was taken off again with No picture before Save (a chosen picture shows alone, without the
+          // title and emblem the steps below check), so the cover is saved without one and nothing was copied.
+          expect(c.font === 'Uncial Antiqua' && c.spineColor === '#123456' && !('showEmblem' in c) && !('showTitle' in c) && c.image === 'none', `font, spine colour, switches and No picture are saved: ${JSON.stringify(c)}`);
           const pictures = await window.lore.coverImages(made);
-          expect(pictures.some((p) => p.kind === 'world' && p.path === c.image), 'the saved cover picture is listed among the world pictures');
+          expect(!pictures.some((p) => p.kind === 'world' && /^images\/cover-/.test(p.path ?? '')), 'a picture taken off before Save is not copied into the book');
         }
         expect(await until(() => !!$('.home-cover .cover-title.has-font')), 'world home shows the new cover');
         {
@@ -2257,27 +2262,26 @@ export function App() {
           expect(await until(() => !!$('.about')), 'About opens from the library');
           await popupFit('library About', '.about', '.about-head button', { centred: true, width: [600, 820] });
           {
-            // The credits are folded away but still there (the licences require them); the head stays put while the body scrolls.
-            const box = $<HTMLDetailsElement>('.about .credits-box')!;
-            expect(!!box && !box.open && /Credits and licences/.test(box.querySelector('summary')?.textContent ?? '') && count('.about .credits-box .credit') === 14, 'About folds the fourteen credits into a closed "Credits and licences" section');
-            const firstInBody = $('.about .dialog-body')!.firstElementChild;
-            expect(!!firstInBody?.classList.contains('updates') && !!$('.about .about-tour') && ($('.about .about-tour')!.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0, 'Updates and the tour come first in About, the credits after');
-            box.open = true;
-            await tick(100);
-            const cols = getComputedStyle($('.about .credits-box .credit')!).gridTemplateColumns.split(' ').length;
-            expect(cols === 2 || innerWidth <= 700, `the credits are a two-column list (${cols})`);
+            // Who made it comes first (MCVC Games, Ahmet Kadir Zengin), then the licences, updates and the tour.
+            const first = $('.about .dialog-body')!.firstElementChild;
+            expect(!!first?.classList.contains('about-studio') && !!$('.about .about-logo') && /Ahmet Kadir Zengin/.test(first.textContent ?? '') && /mcvcgames\.com/.test(first.textContent ?? ''), 'About opens with the studio card: the MCVC Games logo and Ahmet Kadir Zengin');
+            expect(!/game-icons|CC BY|MIT licence/i.test($('.about')!.textContent ?? ''), 'About credits no icon makers and no longer says MIT');
+            await until(() => !$<HTMLButtonElement>('.about .about-notices')!.disabled);
+            expect(/MCVC Games License/.test($('.about .about-licence')!.textContent ?? ''), 'the licence button is named from LICENSE');
+            $<HTMLButtonElement>('.about .about-notices')!.click();
+            expect(await until(() => !!$('.text-dialog')), 'Open-source licences opens the notices');
+            expect(/three|electron-updater/.test($('.text-dialog-text')!.textContent ?? '') && /\(\d+ parts\)/.test($('#text-dialog-title')!.textContent ?? ''), 'the notices list the open-source parts and count them');
+            dom['notices'] = Number(/\((\d+) parts\)/.exec($('#text-dialog-title')!.textContent ?? '')?.[1] ?? 0);
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            expect(await until(() => !$('.text-dialog')) && !!$('.about'), 'Escape closes the notices and leaves About open');
             const head = $('.about .about-head')!.getBoundingClientRect().top;
             const body = $('.about .dialog-body')!;
             body.scrollTop = body.scrollHeight;
             await tick(50);
             const about = $('.about')!.getBoundingClientRect();
-            expect(Math.abs($('.about .about-head')!.getBoundingClientRect().top - head) < 1 && about.bottom <= innerHeight + 1 && about.top >= -1, 'the open credits scroll inside About, under a fixed head, and About stays inside the window');
+            expect(Math.abs($('.about .about-head')!.getBoundingClientRect().top - head) < 1 && about.bottom <= innerHeight + 1 && about.top >= -1, 'About scrolls under a fixed head and stays inside the window');
             expect(!$('.about .updates .small-print') && !/Updates replace only the app|new worlds go to|All releases/.test($('.about .updates')?.textContent ?? ''), 'Updates in About has no small print about worlds or all releases');
-            box.open = false;
           }
-          dom['credits'] = count('.about .credit');
-          expect(($('.about')!.textContent ?? '').includes('CC BY 3.0') && ($('.about')!.textContent ?? '').includes('Open Font License'), 'About lists the icon and font licences');
-          expect(/three\.js/.test($('.about')!.textContent ?? '') && /electron-updater/.test($('.about')!.textContent ?? ''), 'About credits three.js and electron-updater');
           const upd = await window.lore.updateState();
           expect(!!$('.about .updates') && ($('.updates-version')?.textContent ?? '').includes(upd.version) && !!$('.about .update-check') && !!$('.about .update-auto input') && !!$('.about .about-tour'),
             'About has Updates (version, Check now, the automatic switch) and Take the tour');

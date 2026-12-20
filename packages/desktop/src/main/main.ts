@@ -5,14 +5,15 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
-import { createWorld, deleteModel, duplicateWorld, importModel, listModels, loadWorld, MODEL_EXTS, moveModels, readModel, readWorldFiles, renameModel, worldSlug } from '@lore-forge/core/node';
+import { createWorld, deleteModel, duplicateWorld, importModel, listModels, loadWorld, MODEL_EXTS, moveModels, readModel, readWorldFiles, renameModel, uniqueWorldDir } from '@lore-forge/core/node';
 import { bookSite, calendarProblems, cleanCoverSettings, parseCustomFields, DEFAULT_TRIM, localize, localizeDoc, recordMessages, snapshot, storyBook, TRIMS, viewLabel, worldCodex, type BookSettings, type Calendar, type Doc, type ImageView, type TrimSize, type WorldCoverSettings, type WorldMap } from '@lore-forge/core';
 import { defaultFontDir, systemFontFamilies, writeDocx, writeEpub, writePublication } from '@lore-forge/pdf';
-import type { CoverImage, CreateWorldOptions, MapPicture, PdfKind, PublishOptions, Settings, SmokeMouse } from '../shared/api.ts';
+import type { AboutTexts, CoverImage, CreateWorldOptions, MapPicture, PdfKind, PublishOptions, Settings, SmokeMouse } from '../shared/api.ts';
 import { checkForUpdates, downloadUpdate, installUpdate, setupUpdater, updateState } from './updater.ts';
 import { cleanOrder, orderShelf, placeAfter, planShelf } from '../shared/library.ts';
 import { FolderWatch, isOwnText, libraryFiles, ownTouch, ownWrite, worldFiles } from './watch.ts';
 import { registerAi } from './ai.ts';
+import { registerOwnPresets } from './own-presets.ts';
 import { codexForPictures, registerAsk } from './ask.ts';
 import { bookOpened, historyOf, registerHistory } from './book-history.ts';
 import { registerPictures } from './pictures.ts';
@@ -26,6 +27,7 @@ import { cleanDisplay, storedDisplay, type DisplaySettings } from '../shared/dis
 import { attachDisplay, windowSize, type WindowDisplay } from './display.ts';
 import { isLang, langFor, language, lower, setLanguage, t, type Lang } from '../shared/i18n.ts';
 import { TR, TR_CORE } from '../shared/locales/tr/index.ts';
+import { stopCodexRuns } from '@lore-forge/mcp/images';
 
 // A terminal in VS Code or Cursor passes on the editor's crash report pipe. This app's helper processes would hand their
 // crashes to the editor, or print "registration_protocol_win.cc ... CreateFile" once the editor's crash handler has
@@ -96,8 +98,12 @@ app.on('open-file', (e, file) => {
   bookFilesArrived([resolve(file)]);
 });
 
-/** Resolve a path inside a world folder, refusing anything that escapes it. */
+/**
+ * Resolve a path inside a world folder, refusing anything that escapes it, and any folder that is not a world (no
+ * world.json): the window can only ever touch files of a book.
+ */
 function inside(dir: string, path: string): string {
+  if (typeof dir !== 'string' || !dir || !existsSync(join(dir, 'world.json'))) throw new Error(t('That folder is not a Lore-Forge world.'));
   const full = resolve(dir, normalize(path));
   const rel = relative(resolve(dir), full);
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) throw new Error(t('Refusing to touch a file outside the world folder: {path}', { path }));
@@ -152,7 +158,8 @@ const spellingLanguages = async (): Promise<string[]> => (await readSettings()).
 let worldWatch: FolderWatch | null = null;
 let libraryWatch: FolderWatch | null = null;
 function watchWorld(dir: string): void {
-  if (SMOKE || resolve(worldWatch?.dir ?? '') === resolve(dir)) return;
+  // The same folder again keeps its watch, unless that stopped (the folder was gone for a while).
+  if (SMOKE || (worldWatch && !worldWatch.closed && resolve(worldWatch.dir) === resolve(dir))) return;
   worldWatch?.close();
   worldWatch = new FolderWatch(resolve(dir), worldFiles, (files) => win?.webContents.send('world-changed', { dir, files }));
 }
@@ -431,7 +438,8 @@ async function dataUrl(full: string): Promise<string | null> {
 /** Writes a text file the app itself changed (world.json), so the live view does not echo it back. */
 async function writeOwn(path: string, text: string): Promise<void> {
   ownWrite(path, text);
-  await writeFile(path, text, 'utf8');
+  // Whole or not at all, as the other files the app writes (see writeChecked).
+  await writeChecked(path, text);
 }
 
 /** world.json "cover" keeps text values and the on/off switches only when they are off (on is the default). */
@@ -499,8 +507,8 @@ function registerIpc(): void {
   ipcMain.handle('readPickedImage', async (_e, path: string) => (picked.has(path) ? dataUrl(path) : null));
   ipcMain.handle('createWorld', async (_e, o: CreateWorldOptions) => {
     const parent = o.parent || (await worldsDir());
-    const dir = join(parent, worldSlug(o.name));
-    if (existsSync(join(dir, 'world.json'))) throw new Error(t('A world called "{name}" is already in that folder.', { name: o.name }));
+    // A free folder: a second world with the same (or a similar) name gets "-2", never someone else's folder.
+    const dir = uniqueWorldDir(parent, o.name);
     let image: string | undefined;
     if (o.image && picked.has(o.image)) {
       image = `images/cover${extname(o.image).toLowerCase()}`;
@@ -544,6 +552,11 @@ function registerIpc(): void {
     if (!existsSync(join(dir, 'world.json'))) throw new Error(t('That folder is not a Lore-Forge world.'));
     // The sample that comes with the app is never deleted: Remove from library hides it (Settings brings it back).
     if (bundledWorld() && resolve(dir) === resolve(bundledWorld()!)) throw new Error(t('The sample world that comes with the app is not deleted: remove it from the library instead.'));
+    // Its live view stops first: on Windows the watch holds the folder open.
+    if (worldWatch && resolve(worldWatch.dir) === resolve(dir)) {
+      worldWatch.close();
+      worldWatch = null;
+    }
     try {
       // The smoke box has no desktop trash (gio), so the smoke run moves the folder into its throwaway trash instead.
       if (smokeTrash) {
@@ -578,8 +591,16 @@ function registerIpc(): void {
     return job;
   });
   ipcMain.handle('deleteFile', async (_e, dir: string, path: string) => {
-    ownTouch(inside(dir, path));
-    await rm(inside(dir, path), { force: true });
+    const full = inside(dir, path);
+    // After any write of the same file still running, or that write would bring the file back.
+    const k = process.platform === 'win32' ? full.toLowerCase() : full;
+    const job = (writing.get(k) ?? Promise.resolve()).catch(() => {}).then(async () => {
+      ownTouch(full);
+      await rm(full, { force: true });
+    });
+    writing.set(k, job);
+    void job.catch(() => {}).finally(() => { if (writing.get(k) === job) writing.delete(k); });
+    return job;
   });
   ipcMain.handle('importImage', async (_e, dir: string, entryId: string, view: ImageView, look?: string) => {
     // The view by its name in the app's language ("front" stays as it is in English, "ön" in Turkish).
@@ -885,9 +906,11 @@ function registerIpc(): void {
       ownTouch(inside(dir, g));
       await rm(inside(dir, g), { force: true });
     }
-    if (next.length) raw['maps'] = next;
-    else delete raw['maps'];
-    await writeOwn(path, JSON.stringify(raw, null, 2) + '\n');
+    // world.json read again now: a change saved while the pictures were copied (the book's name, its cover) stays.
+    const fresh = JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>;
+    if (next.length) fresh['maps'] = next;
+    else delete fresh['maps'];
+    await writeOwn(path, JSON.stringify(fresh, null, 2) + '\n');
     return next;
   });
   ipcMain.handle('smokeResize', (_e, width: number, height: number) => {
@@ -992,9 +1015,12 @@ async function writeChecked(full: string, content: string, expect?: string | nul
   try {
     await writeFile(tmp, content, 'utf8');
     await rename(tmp, full);
-  } catch {
-    // A file another program holds open cannot be replaced on Windows: write it in place instead.
+  } catch (e) {
     await rm(tmp, { force: true }).catch(() => {});
+    // A file another program holds open cannot be replaced on Windows: write it in place instead. Any other failure (a
+    // full disk) is passed on: writing in place then would leave the file cut short.
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') throw e;
     await writeFile(full, content, 'utf8');
   }
 }
@@ -1087,7 +1113,7 @@ async function createWindow(): Promise<void> {
     setTimeout(() => {
       console.error('SMOKE FAIL timeout: the renderer never reported a loaded world');
       smokeExit(1);
-    }, 360_000);
+    }, 600_000); // the whole run takes five to six minutes; this only catches one that hangs
   }
   void win.loadFile(join(__dirname, 'renderer', 'index.html'), { query: SMOKE ? { smoke: '1' } : { lang: language() } });
 }
@@ -1119,6 +1145,19 @@ app.whenReady().then(async () => {
   }
   registerIpc();
   registerAi(defaultWorldsDir, codexForPictures);
+  registerOwnPresets();
+  // About: the texts build.mjs puts next to the app (dist/), read fresh each time About opens them.
+  ipcMain.handle('aboutTexts', (): AboutTexts => {
+    const read = (name: string): string | null => {
+      try {
+        return readFileSync(join(app.getAppPath(), 'dist', name), 'utf8').replace(/\r\n/g, '\n').trim();
+      } catch {
+        return null;
+      }
+    };
+    const notices = read('THIRD-PARTY-NOTICES.txt');
+    return { licence: read('LICENSE.txt'), notice: read('NOTICE.txt'), notices, parts: notices ? Number(/^Parts: (\d+)$/m.exec(notices)?.[1] ?? 0) || null : null };
+  });
   registerHistory(dataDir);
   registerPictures(() => app.getPath('userData'), (path) => picked.add(path), () => win, async () => (await codexForPictures()).launcher);
   registerAsk(defaultWorldsDir, dataDir);
@@ -1142,5 +1181,7 @@ app.on('window-all-closed', () => {
 });
 app.on('will-quit', () => {
   stopVoices();
+  // A picture Codex is still drawing would go on (and hold its temp folder) after the app is gone.
+  stopCodexRuns();
   dropAudiobooks();
 });

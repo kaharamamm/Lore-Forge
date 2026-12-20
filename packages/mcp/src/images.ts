@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { drawWithCodex, type CodexLauncher } from './codex-images.ts';
 
 export type { CodexLauncher } from './codex-images.ts';
+export { stopCodexRuns } from './codex-images.ts';
 
 export const IMAGE_PROVIDERS = ['openai', 'gemini', 'xai', 'codex'] as const;
 export type ImageProvider = (typeof IMAGE_PROVIDERS)[number];
@@ -93,24 +94,13 @@ function compareVersions(a: number[], b: number[]): number {
   return 0;
 }
 
+/** Newest first by version, after the `penalty` (lower is better); a `tie` breaks equal versions (a preview loses). */
+const newest = (list: string[], penalty: (id: string) => number, tie: (id: string) => number = () => 0): string | undefined =>
+  [...list].sort((a, b) => penalty(a) - penalty(b) || compareVersions(versionOf(b), versionOf(a)) || tie(a) - tie(b) || a.length - b.length)[0];
+
 /** The best image model in a service's list: the newest general one (not a "mini" or "pro" variant when another exists). */
 export function pickImageModel(provider: ImageProvider, models: readonly string[]): string | undefined {
-  const ids = models.map((m) => m.replace(/^models\//, ''));
-  // Kind first (no mini/pro/quality variant when a general one exists), then the newest version; a preview loses a tie.
-  const newest = (list: string[], penalty: (id: string) => number, tie: (id: string) => number = () => 0) =>
-    [...list].sort((a, b) => penalty(a) - penalty(b) || compareVersions(versionOf(b), versionOf(a)) || tie(a) - tie(b) || a.length - b.length)[0];
-  if (provider === 'openai') {
-    const gpt = ids.filter((id) => /^gpt-image-\d/.test(id));
-    if (gpt.length) return newest(gpt, (id) => (/mini/.test(id) ? 1 : 0));
-    return ids.find((id) => id === 'chatgpt-image-latest') ?? ids.find((id) => /^dall-e-3/.test(id));
-  }
-  if (provider === 'gemini') {
-    const gem = ids.filter((id) => /^gemini-.*image/.test(id) && !/imagen|edit/.test(id));
-    return gem.length ? newest(gem, (id) => (/pro/.test(id) ? 1 : 0), (id) => (/preview|exp/.test(id) ? 1 : 0)) : undefined;
-  }
-  // xAI's "imagine" models replaced the numbered grok-N-image ones.
-  const grok = ids.filter((id) => /imag/.test(id));
-  return grok.length ? newest(grok, (id) => (/imagine/.test(id) ? 0 : 2) + (/pro|quality/.test(id) ? 1 : 0)) : undefined;
+  return IMAGE_ADAPTERS[provider].pickModel(models);
 }
 
 async function readJson(res: Response): Promise<Record<string, unknown>> {
@@ -129,33 +119,9 @@ function errorText(service: string, status: number, body: Record<string, unknown
   return `${service} answered ${status}: ${msg}.${hint}`;
 }
 
-/** The image models this key can use, newest first is not guaranteed. */
-export async function listImageModels(provider: ImageProvider, key: string, fetchFn: FetchLike = fetch): Promise<string[]> {
-  if (PROVIDER_INFO[provider].noKey) return [];
-  const signal = AbortSignal.timeout(30_000);
-  if (provider === 'openai') {
-    const res = await fetchFn('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${key}` }, signal });
-    const body = await readJson(res);
-    if (!res.ok) throw new Error(errorText('OpenAI', res.status, body));
-    return ((body['data'] as { id: string }[] | undefined) ?? []).map((m) => m.id).filter((id) => /image|dall-e/.test(id));
-  }
-  if (provider === 'gemini') {
-    const res = await fetchFn('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', { headers: { 'x-goog-api-key': key }, signal });
-    const body = await readJson(res);
-    if (!res.ok) throw new Error(errorText('Google Gemini', res.status, body));
-    return ((body['models'] as { name: string; supportedGenerationMethods?: string[] }[] | undefined) ?? [])
-      .filter((m) => /image/.test(m.name) && (m.supportedGenerationMethods ?? ['generateContent']).includes('generateContent'))
-      .map((m) => m.name.replace(/^models\//, ''));
-  }
-  for (const path of ['image-generation-models', 'models']) {
-    const res = await fetchFn(`https://api.x.ai/v1/${path}`, { headers: { Authorization: `Bearer ${key}` }, signal });
-    const body = await readJson(res);
-    if (res.status === 404) continue;
-    if (!res.ok) throw new Error(errorText('xAI', res.status, body));
-    const list = (body['models'] ?? body['data']) as { id: string }[] | undefined;
-    return (list ?? []).map((m) => m.id).filter((id) => /imag/.test(id));
-  }
-  return [];
+/** The image models this key can use (the service's own list), in no set order. */
+export function listImageModels(provider: ImageProvider, key: string, fetchFn: FetchLike = fetch): Promise<string[]> {
+  return IMAGE_ADAPTERS[provider].listModels(key, fetchFn);
 }
 
 // ------------------------------------------------------------------------------------------------ making
@@ -218,11 +184,42 @@ export interface GenerateRequest {
 }
 
 export async function generateImage(r: GenerateRequest, fetchFn: FetchLike = fetch): Promise<GeneratedImage> {
-  let data: Uint8Array;
   const service = PROVIDER_INFO[r.provider].label;
-  if (r.provider === 'codex') {
-    data = await drawWithCodex(r.prompt, r.aspect, r.codex);
-  } else if (r.provider === 'openai') {
+  const data = await IMAGE_ADAPTERS[r.provider].generate(r, fetchFn);
+  const kind = sniffImage(data);
+  if (!kind) throw new Error(`${service} sent something that is not a PNG, JPEG or WebP picture.`);
+  return { data, ...kind, model: r.model };
+}
+
+// ------------------------------------------------------------------------------------------------ services
+
+/**
+ * One picture service: how it lists the image models a key can use, which of them it picks by itself, and how it
+ * makes a picture. A new service is one more adapter here (and its entry in PROVIDER_INFO); nothing else changes.
+ */
+export interface ImageAdapter {
+  listModels(key: string, fetchFn: FetchLike): Promise<string[]>;
+  /** The newest general model in the list; undefined when none suits. */
+  pickModel(models: readonly string[]): string | undefined;
+  /** The picture's bytes (checked to be a picture by generateImage). */
+  generate(r: GenerateRequest, fetchFn: FetchLike): Promise<Uint8Array>;
+}
+
+const openai: ImageAdapter = {
+  async listModels(key, fetchFn) {
+    const res = await fetchFn('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(30_000) });
+    const body = await readJson(res);
+    if (!res.ok) throw new Error(errorText('OpenAI', res.status, body));
+    return ((body['data'] as { id: string }[] | undefined) ?? []).map((m) => m.id).filter((id) => /image|dall-e/.test(id));
+  },
+  pickModel(models) {
+    const ids = models.map((m) => m.replace(/^models\//, ''));
+    const gpt = ids.filter((id) => /^gpt-image-\d/.test(id));
+    if (gpt.length) return newest(gpt, (id) => (/mini/.test(id) ? 1 : 0));
+    return ids.find((id) => id === 'chatgpt-image-latest') ?? ids.find((id) => /^dall-e-3/.test(id));
+  },
+  async generate(r, fetchFn) {
+    const service = PROVIDER_INFO.openai.label;
     const dalle = /^dall-e/.test(r.model);
     const size = dalle
       ? { portrait: '1024x1792', landscape: '1792x1024', square: '1024x1024', cover: '1024x1792' }[r.aspect]
@@ -230,8 +227,25 @@ export async function generateImage(r: GenerateRequest, fetchFn: FetchLike = fet
     const body: Body = { model: r.model, prompt: r.prompt, n: 1, size, ...(dalle ? { response_format: 'b64_json' } : { quality: 'medium' }) };
     const json = await postJson(fetchFn, 'https://api.openai.com/v1/images/generations', { Authorization: `Bearer ${r.key}` }, body, service,
       (e) => (/quality|size/.test(e) ? without(body, 'quality', 'size') : null));
-    data = await bytesFrom((json['data'] as { b64_json?: string; url?: string }[] | undefined)?.[0], fetchFn, service);
-  } else if (r.provider === 'gemini') {
+    return bytesFrom((json['data'] as { b64_json?: string; url?: string }[] | undefined)?.[0], fetchFn, service);
+  },
+};
+
+const gemini: ImageAdapter = {
+  async listModels(key, fetchFn) {
+    const res = await fetchFn('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(30_000) });
+    const body = await readJson(res);
+    if (!res.ok) throw new Error(errorText('Google Gemini', res.status, body));
+    return ((body['models'] as { name: string; supportedGenerationMethods?: string[] }[] | undefined) ?? [])
+      .filter((m) => /image/.test(m.name) && (m.supportedGenerationMethods ?? ['generateContent']).includes('generateContent'))
+      .map((m) => m.name.replace(/^models\//, ''));
+  },
+  pickModel(models) {
+    const gem = models.map((m) => m.replace(/^models\//, '')).filter((id) => /^gemini-.*image/.test(id) && !/imagen|edit/.test(id));
+    return gem.length ? newest(gem, (id) => (/pro/.test(id) ? 1 : 0), (id) => (/preview|exp/.test(id) ? 1 : 0)) : undefined;
+  },
+  async generate(r, fetchFn) {
+    const service = PROVIDER_INFO.gemini.label;
     const name = r.model.startsWith('models/') ? r.model : `models/${r.model}`;
     const contents = [{ role: 'user', parts: [{ text: r.prompt }] }];
     const json = await postJson(fetchFn, `https://generativelanguage.googleapis.com/v1beta/${name}:generateContent`, { 'x-goog-api-key': r.key },
@@ -245,17 +259,44 @@ export async function generateImage(r: GenerateRequest, fetchFn: FetchLike = fet
       const why = (json['promptFeedback'] as { blockReason?: string } | undefined)?.blockReason ?? cand?.finishReason ?? 'no picture in the answer';
       throw new Error(`Google Gemini made no picture (${why}). Try a gentler or more concrete prompt.`);
     }
-    data = Uint8Array.from(Buffer.from(b64, 'base64'));
-  } else {
+    return Uint8Array.from(Buffer.from(b64, 'base64'));
+  },
+};
+
+const xai: ImageAdapter = {
+  async listModels(key, fetchFn) {
+    for (const path of ['image-generation-models', 'models']) {
+      const res = await fetchFn(`https://api.x.ai/v1/${path}`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(30_000) });
+      const body = await readJson(res);
+      if (res.status === 404) continue;
+      if (!res.ok) throw new Error(errorText('xAI', res.status, body));
+      const list = (body['models'] ?? body['data']) as { id: string }[] | undefined;
+      return (list ?? []).map((m) => m.id).filter((id) => /imag/.test(id));
+    }
+    return [];
+  },
+  pickModel(models) {
+    // xAI's "imagine" models replaced the numbered grok-N-image ones.
+    const grok = models.filter((id) => /imag/.test(id));
+    return grok.length ? newest(grok, (id) => (/imagine/.test(id) ? 0 : 2) + (/pro|quality/.test(id) ? 1 : 0)) : undefined;
+  },
+  async generate(r, fetchFn) {
+    const service = PROVIDER_INFO.xai.label;
     const body: Body = { model: r.model, prompt: r.prompt, n: 1, response_format: 'b64_json', aspect_ratio: RATIO[r.aspect] };
     const json = await postJson(fetchFn, 'https://api.x.ai/v1/images/generations', { Authorization: `Bearer ${r.key}` }, body, service,
       (e) => (/aspect/.test(e) ? without(body, 'aspect_ratio') : null));
-    data = await bytesFrom((json['data'] as { b64_json?: string; url?: string }[] | undefined)?.[0], fetchFn, service);
-  }
-  const kind = sniffImage(data);
-  if (!kind) throw new Error(`${service} sent something that is not a PNG, JPEG or WebP picture.`);
-  return { data, ...kind, model: r.model };
-}
+    return bytesFrom((json['data'] as { b64_json?: string; url?: string }[] | undefined)?.[0], fetchFn, service);
+  },
+};
+
+/** ChatGPT through the Codex app: no key and no model to choose (Codex's own image tool draws). */
+const codex: ImageAdapter = {
+  listModels: async () => [],
+  pickModel: () => undefined,
+  generate: (r) => drawWithCodex(r.prompt, r.aspect, r.codex),
+};
+
+export const IMAGE_ADAPTERS: Record<ImageProvider, ImageAdapter> = { openai, gemini, xai, codex };
 
 /** Which aspect suits a view: portraits for people, wide shots for places and scenes, square for objects and emblems. */
 export function aspectFor(type: string, view: string): Aspect {

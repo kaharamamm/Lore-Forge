@@ -15,7 +15,7 @@ export interface McpLaunch {
   env: Record<string, string>;
 }
 
-export type ClientId = 'claude-desktop' | 'claude-code' | 'codex' | 'cursor';
+export type ClientId = 'claude-desktop' | 'claude-code' | 'codex';
 
 export interface ClientDef {
   id: ClientId;
@@ -65,7 +65,6 @@ export function clientDefs(env: NodeJS.ProcessEnv = process.env, platform: NodeJ
     { id: 'claude-desktop', name: 'Claude Desktop', file: join(claudeDesktop, 'claude_desktop_config.json'), format: 'json', home: claudeDesktop, after: 'Quit Claude Desktop completely and open it again.' },
     { id: 'claude-code', name: 'Claude Code', file: join(home, '.claude.json'), format: 'cli', home: join(home, '.claude'), after: 'Start a new Claude Code session.' },
     { id: 'codex', name: 'Codex', file: join(codex, 'config.toml'), format: 'toml', home: codex, after: 'Start a new Codex session.' },
-    { id: 'cursor', name: 'Cursor', file: join(home, '.cursor', 'mcp.json'), format: 'json', home: join(home, '.cursor'), after: 'Reload Cursor (or open Settings → MCP).' },
   ];
 }
 
@@ -134,7 +133,13 @@ export function disconnectJson(file: string): void {
 const tomlString = (s: string): string => (/['\n\r]/.test(s) ? JSON.stringify(s) : `'${s}'`);
 /** How long Codex waits for one Lore-Forge tool: drawing a picture is the slow one. */
 export const CODEX_TOOL_TIMEOUT_SEC = 300;
-const OUR_TABLE = new RegExp(`^mcp_servers\\.(?:"${SERVER_KEY}"|${SERVER_KEY})(?:\\..*)?$`);
+/** Our name as a TOML key, bare or quoted either way. */
+const OUR_KEY = `(?:"${SERVER_KEY}"|'${SERVER_KEY}'|${SERVER_KEY})`;
+const OUR_TABLE = new RegExp(`^mcp_servers\\.${OUR_KEY}(?:\\..*)?$`);
+/** Inside [mcp_servers]: `lore-forge = { ... }` or `lore-forge.command = ...`. */
+const OUR_LINE_IN_SERVERS = new RegExp(`^\\s*${OUR_KEY}\\s*(?:=|\\.)`);
+/** Before any table: `mcp_servers.lore-forge.command = ...`. */
+const OUR_LINE_AT_ROOT = new RegExp(`^\\s*mcp_servers\\s*\\.\\s*${OUR_KEY}\\s*(?:=|\\.)`);
 
 export function tomlTable(launch: McpLaunch): string {
   const env = Object.entries(launch.env).map(([k, v]) => `${k} = ${tomlString(v)}`).join(', ');
@@ -142,34 +147,61 @@ export function tomlTable(launch: McpLaunch): string {
   return `[mcp_servers.${SERVER_KEY}]\ncommand = ${tomlString(launch.command)}\nargs = [${launch.args.map(tomlString).join(', ')}]\n${env ? `env = { ${env} }\n` : ''}tool_timeout_sec = ${CODEX_TOOL_TIMEOUT_SEC}\n`;
 }
 
-/** The text without the [mcp_servers.lore-forge] table (and its sub-tables): everything up to the next table header. */
+/**
+ * The text without Lore-Forge's settings, in whatever form they were written: the [mcp_servers.lore-forge] table (and
+ * its sub-tables, with the name quoted or not), a `lore-forge = { ... }` or `lore-forge.command = ...` line under
+ * [mcp_servers], or a `mcp_servers.lore-forge.command = ...` line before any table. Comments right above the next
+ * table belong to that table and stay.
+ */
 export function withoutTomlTable(text: string): string {
   const out: string[] = [];
   let skip = false;
+  let table = '';
+  let held: string[] = [];
   for (const line of text.split(/\r?\n/)) {
     const header = /^\s*\[\[?\s*([^\]]+?)\s*\]\]?\s*(?:#.*)?$/.exec(line);
-    if (header) skip = OUR_TABLE.test(header[1]!.replace(/\s*\.\s*/g, '.'));
-    if (!skip) out.push(line);
+    if (header) {
+      table = header[1]!.replace(/\s*\.\s*/g, '.');
+      const ours = OUR_TABLE.test(table);
+      // Comments and blank lines met while skipping: kept when the next table is someone else's.
+      if (skip && !ours) out.push(...held);
+      held = [];
+      skip = ours;
+      if (!skip) out.push(line);
+      continue;
+    }
+    if (skip) {
+      if (/^\s*(#.*)?$/.test(line)) held.push(line);
+      else held = [];
+      continue;
+    }
+    if ((table === 'mcp_servers' && OUR_LINE_IN_SERVERS.test(line)) || (table === '' && OUR_LINE_AT_ROOT.test(line))) continue;
+    out.push(line);
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
+const tidy = (text: string): string => text.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+
 export function tomlConnected(file: string): boolean {
   if (!existsSync(file)) return false;
-  return readFileSync(file, 'utf8').split(/\r?\n/).some((line) => {
-    const header = /^\s*\[\s*([^\]]+?)\s*\]\s*(?:#.*)?$/.exec(line);
-    return !!header && OUR_TABLE.test(header[1]!.replace(/\s*\.\s*/g, '.'));
-  });
+  const text = readFileSync(file, 'utf8');
+  return tidy(withoutTomlTable(text)) !== tidy(text);
 }
 
+/** Written with the file's own line endings (CRLF stays CRLF). */
+const asFile = (text: string, original: string): string => (/\r\n/.test(original) ? text.replace(/\r?\n/g, '\r\n') : text);
+
 export function connectToml(file: string, launch: McpLaunch): void {
-  const rest = existsSync(file) ? withoutTomlTable(readFileSync(file, 'utf8')).trimEnd() : '';
-  write(file, rest ? `${rest}\n\n${tomlTable(launch)}` : tomlTable(launch));
+  const original = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const rest = original ? withoutTomlTable(original).trimEnd() : '';
+  write(file, asFile(rest ? `${rest}\n\n${tomlTable(launch)}` : tomlTable(launch), original));
 }
 
 export function disconnectToml(file: string): void {
   if (!tomlConnected(file)) return;
-  write(file, withoutTomlTable(readFileSync(file, 'utf8')).trimEnd() + '\n');
+  const original = readFileSync(file, 'utf8');
+  write(file, asFile(withoutTomlTable(original).trimEnd() + '\n', original));
 }
 
 // ------------------------------------------------------------------------------------------------ Claude Code

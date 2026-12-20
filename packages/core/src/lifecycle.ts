@@ -24,7 +24,7 @@ export interface Lifecycle {
   endedWord: string;
   /** Mark shown next to an ended entry, always together with endedWord (text and Markdown). */
   endedMark: string;
-  /** The same mark as a game-icons.net icon (app and PDF). */
+  /** The same mark as one of the app's icons (app and PDF). */
   endedIcon: IconName;
 }
 

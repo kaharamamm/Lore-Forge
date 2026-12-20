@@ -24,7 +24,7 @@ images:
     provenance:
       tool: Grok Bot image generation
       date: "2026-11-05"
-      rights: Made for the Lore-Forge sample world; MIT like the rest of the repo
+      rights: Made for the Lore-Forge sample world; under the same licence as the rest of the repository
       prompt: Painterly fantasy concept art of The Sunsea, from its visual description
 ---
 

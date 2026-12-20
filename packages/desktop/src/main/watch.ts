@@ -2,7 +2,7 @@
  * Live view of changes made outside the app: an AI assistant writing through `lore mcp`, a text editor, git.
  * The open world's folder and the worlds folder are watched; the app's own writes are recognised and not echoed back.
  */
-import { readFileSync, watch, type FSWatcher } from 'node:fs';
+import { existsSync, readFileSync, watch, type FSWatcher } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const key = (p: string): string => (process.platform === 'win32' ? resolve(p).toLowerCase() : resolve(p));
@@ -68,7 +68,12 @@ export class FolderWatch {
     this.onChange = onChange;
     this.quiet = quiet;
     try {
-      this.watcher = watch(dir, { recursive: true }, (_event, name) => this.event(name ? String(name) : ''));
+      this.watcher = watch(dir, { recursive: true }, (event, name) => {
+        // On Windows a deleted (or trashed) folder sends rename events about itself without end, and no error: the
+        // watch stops once the folder is gone.
+        if (event === 'rename' && !existsSync(dir)) return this.close();
+        this.event(name ? String(name) : '');
+      });
       this.watcher.on('error', () => this.close());
     } catch {
       this.watcher = null; // a folder that is gone or cannot be watched: no live view, nothing breaks
@@ -86,6 +91,11 @@ export class FolderWatch {
       this.changed.clear();
       this.onChange(files);
     }, this.quiet);
+  }
+
+  /** True once the watch has stopped (closed, or its folder went away). */
+  get closed(): boolean {
+    return this.watcher === null;
   }
 
   close(): void {

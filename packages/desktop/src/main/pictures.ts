@@ -100,7 +100,7 @@ export function registerPictures(dataDir: () => string, allowPicked: (path: stri
     } catch (e) {
       if (!lostModel((e as Error).message)) throw e;
       model = await modelFor({ ...setup, model: '' }, model);
-      img = await generateImage({ provider: setup.provider, key: setup.key, model, prompt: text, aspect });
+      img = await generateImage({ provider: setup.provider, key: setup.key, model, prompt: text, aspect, ...(launcher ? { codex: launcher } : {}) });
     }
     return { ...img, tool: `${label} ${img.model} via Lore-Forge` };
   };

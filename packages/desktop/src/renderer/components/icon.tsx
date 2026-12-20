@@ -1,7 +1,7 @@
 import { ICON_SIZE, ICONS, type IconName } from '@lore-forge/core';
 
 /**
- * A game-icons.net icon (CC BY 3.0, see About) as inline SVG in the current text colour.
+ * One of the app's own icons as inline SVG in the current text colour.
  * Decorative by default; pass `label` when the icon is the only thing saying what it means.
  */
 export function Icon({ name, label, class: cls }: { name: IconName; label?: string; class?: string }) {

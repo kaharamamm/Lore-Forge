@@ -105,8 +105,9 @@ export function installUpdate(): void {
     child.on('error', (e) => emit({ type: 'install-failed', message: e.message }));
     child.on('exit', (code) => {
       if (code === 0) {
+        // quit, not exit: the window still saves what is waiting and Ask AI cleans up before the new version starts.
         app.relaunch();
-        app.exit(0);
+        app.quit();
       } else {
         // The fixed text stays English in the state, like updateErrorText's: updateText translates it when shown.
         emit({ type: 'install-failed', message: code === 126 || code === 127 ? 'the password prompt was cancelled.' : t('the installer stopped (exit {code}).', { code }) });

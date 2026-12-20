@@ -1,5 +1,7 @@
 appId: dev.kaharamamm.loreforge
 productName: Lore-Forge
+# Shown in the app's file properties, the installer and the Linux package. The author (package.json) is the company name.
+copyright: "© 2026 MCVC Games · Ahmet Kadir Zengin"
 directories:
   output: release
   buildResources: build
@@ -86,6 +88,7 @@ linux:
     - AppImage
     - deb
   maintainer: Ahmet Kadir Zengin
+  vendor: MCVC Games
   synopsis: Write the worlds, lore and characters of your games
   description: A local-first app for writing game worlds, lore, characters and stories, with a consistency checker, a World Codex PDF and a print-ready Story Book.
   # The package name (@lore-forge/desktop) is not a valid file name.

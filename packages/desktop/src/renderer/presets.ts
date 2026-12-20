@@ -1,8 +1,31 @@
 /**
  * Ready writing and picture styles: World settings offers them under its style fields, and a new book's template
- * starts from them (templates.ts).
+ * starts from them (templates.ts). The user's own styles and starts (useOwnPresets) come after the ready ones.
  */
+import { useEffect, useState } from 'preact/hooks';
+import type { OwnPresets } from '../shared/api.ts';
 import { t } from '../shared/i18n.ts';
+
+const NONE: OwnPresets = { writing: [], picture: [], starts: [] };
+/** Read once per app session and shared by every screen; a save updates them all. */
+let ownNow: OwnPresets | null = null;
+const listeners = new Set<(o: OwnPresets) => void>();
+
+/** The user's own styles and starts, and a save that stores them on this computer and shows them everywhere. */
+export function useOwnPresets(): [OwnPresets, (next: OwnPresets) => Promise<void>] {
+  const [own, setOwn] = useState<OwnPresets>(ownNow ?? NONE);
+  useEffect(() => {
+    listeners.add(setOwn);
+    if (!ownNow) void window.lore.ownPresets().then((o) => { ownNow = o; listeners.forEach((l) => l(o)); });
+    return () => { listeners.delete(setOwn); };
+  }, []);
+  const save = async (next: OwnPresets) => {
+    const saved = await window.lore.saveOwnPresets(next);
+    ownNow = saved;
+    listeners.forEach((l) => l(saved));
+  };
+  return [own, save];
+}
 
 /** A ready style: its id (for templates), its name on the button, and the text it puts in the field. */
 export interface Preset {

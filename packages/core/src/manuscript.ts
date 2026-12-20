@@ -11,7 +11,9 @@ export interface ImportedChapter {
   body: string;
 }
 
-const NUMBER = String.raw`(?:\d+|[ivxlcdm]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)`;
+/** A Roman numeral that is one ("iv", "xii"), so words made of the same letters ("did", "mild") are not read as numbers. */
+const ROMAN = String.raw`(?=[ivxlcdm])m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})(?<=[ivxlcdm])`;
+const NUMBER = String.raw`(?:\d+|${ROMAN}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)`;
 /** Turkish puts the number first: "Birinci Bölüm", "3. Bölüm". */
 const TR_ORDINAL = String.raw`(?:\d+\.|birinci|ikinci|üçüncü|dördüncü|beşinci|altıncı|yedinci|sekizinci|dokuzuncu|onuncu)`;
 /** "Chapter 3", "CHAPTER THREE", "Part IV", "Bölüm 3", "Birinci Bölüm", "3. Kısım". */
@@ -62,10 +64,28 @@ function paragraphs(body: string, perLine: boolean): string {
   return perLine ? text.replace(/\n/g, '\n\n') : text;
 }
 
+/**
+ * Markdown's underlined headings as "#" ones: a line of text over "===" is "# text", over "---" is "## text". A "---"
+ * after an empty line stays a scene break.
+ */
+function underlined(lines: string[]): string[] {
+  const out: string[] = [];
+  for (const line of lines) {
+    const prev = out[out.length - 1];
+    const mark = /^\s{0,3}(=+|-{2,})\s*$/.exec(line);
+    if (mark && prev !== undefined && prev.trim() && !/^\s*(#|[-*+]\s|>)/.test(prev)) {
+      out[out.length - 1] = `${mark[1]!.startsWith('=') ? '#' : '##'} ${prev.trim()}`;
+      continue;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
 /** The chapters of a manuscript; `name` (the file's name) titles text that comes before any heading. */
 export function splitManuscript(text: string, name: string): ImportedChapter[] {
   const all = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  const lines = all.split('\n');
+  const lines = underlined(all.split('\n'));
   // A manuscript with no blank line anywhere has a paragraph on each line; one that has them keeps its single line
   // breaks (verse, a letter).
   const perLine = !all.trim().includes('\n\n') && all.trim().split('\n').length > 2;
@@ -73,7 +93,9 @@ export function splitManuscript(text: string, name: string): ImportedChapter[] {
   const ones = atx.filter((m) => m?.[1] === '#').length;
   const twos = atx.filter((m) => m?.[1] === '##').length;
   // One "#" over several "##" is the book's title over its chapters: the "##" headings are the chapters.
-  const level = ones === 1 && twos >= 2 ? 2 : ones ? 1 : twos ? 2 : 0;
+  // One "#" over plain "Chapter 1" lines is the book's title too: the chapter lines split the book.
+  const bookTitle = ones === 1 && (twos >= 2 || (twos === 0 && lines.filter((l, i) => !atx[i] && chapterLine(l)).length >= 2));
+  const level = bookTitle && twos < 2 ? 0 : ones === 1 && twos >= 2 ? 2 : ones ? 1 : twos ? 2 : 0;
   const out: ImportedChapter[] = [];
   let title = name;
   // False while a bare "Chapter 3" may still take its name from the next line.
@@ -94,8 +116,8 @@ export function splitManuscript(text: string, name: string): ImportedChapter[] {
       named = !bareChapterTitle(title);
       return;
     }
-    // The book's own title ("#" over "##" chapters) is not part of any chapter.
-    if (level === 2 && m?.[1] === '#') return;
+    // The book's own title ("#" over "##" chapters or over "Chapter 1" lines) is not part of any chapter.
+    if (bookTitle && m?.[1] === '#') return;
     if (!named && line.trim()) {
       named = true;
       const found = nameLine(line);

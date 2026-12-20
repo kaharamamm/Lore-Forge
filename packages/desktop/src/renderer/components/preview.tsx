@@ -127,6 +127,7 @@ function BlockView({ b, dir, doc, i }: { b: Block; dir: string; doc: Doc; i: num
           {b.rows.map(([k, v], j) => <div key={j}><dt>{k}</dt><dd><Inline text={v} /></dd></div>)}
         </dl>
       );
+    case 'break': return <p class="doc-break" aria-hidden="true">*&#8195;*&#8195;*</p>;
     case 'list': return <ul class="doc-list">{b.items.map((t, j) => <li key={j}><Inline text={t} /></li>)}</ul>;
     case 'image':
       // A map: its places numbered on the picture, and listed by number under it.

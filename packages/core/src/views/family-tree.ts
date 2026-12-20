@@ -62,8 +62,10 @@ export function familyTree(world: World, focusId?: string | null, opts: { add?: 
     (e.relations ?? []).forEach((r, index) => {
       const t = ix.resolve(r.target);
       if (t?.type !== 'character') return;
-      if (r.type === 'spouse-of') add({ kind: 'spouse', from: e.id, to: t.id, holder: e.id, index });
-      if (r.type === 'sibling-of') add({ kind: 'sibling', from: e.id, to: t.id, holder: e.id, index });
+      // Relation types are read the way the rules read them: "Spouse-of" is spouse-of.
+      const type = r.type.trim().toLowerCase();
+      if (type === 'spouse-of') add({ kind: 'spouse', from: e.id, to: t.id, holder: e.id, index });
+      if (type === 'sibling-of') add({ kind: 'sibling', from: e.id, to: t.id, holder: e.id, index });
     });
   }
   // Hidden characters leave the view (and their lines with them); the entries are untouched.

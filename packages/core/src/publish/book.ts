@@ -1,5 +1,5 @@
 import type { ParsedDate } from '../dates.ts';
-import { joined, msg } from '../i18n.ts';
+import { joined, msg, verbatim } from '../i18n.ts';
 import { GENERATOR } from '../snapshot.ts';
 import type { Entry, LoreEvent, Note, RefImage, StoryChapter, TrimSize, World } from '../types.ts';
 import { WorldIndex } from '../world-index.ts';
@@ -7,7 +7,7 @@ import { chapterDate } from '../story.ts';
 import { bareChapterTitle } from '../manuscript.ts';
 import { imageBlock } from './codex.ts';
 import { worldCoverArt } from '../cover.ts';
-import { anchorOf, bodyBlocks, bookLook, dateWithEra, DEFAULT_TRIM, markDropCaps, TRIMS, type Block, type Doc } from './doc.ts';
+import { anchorOf, bodyBlocks, bookLook, dateWithEra, DEFAULT_TRIM, markDropCaps, textLanguage, TRIMS, type Block, type Doc } from './doc.ts';
 
 export const LORE_AND_LEGENDS = msg`Lore & Legends`;
 
@@ -110,7 +110,7 @@ function chronicleBlocks(chapters: BookChapter[], ix: WorldIndex, level: 1 | 2, 
   const blocks: Block[] = [];
   const sub = (level + 1) as 2 | 3;
   chapters.forEach((ch, n) => {
-    blocks.push({ kind: 'heading', level, text: numbered ? msg`Chapter ${n + 1}. ${ch.title}` : ch.title, toc: true, ...(level === 1 ? { newPage: true, opener: true } : {}) });
+    blocks.push({ kind: 'heading', level, text: numbered ? msg`Chapter ${n + 1}. ${verbatim(ch.title)}` : ch.title, toc: true, ...(level === 1 ? { newPage: true, opener: true } : {}) });
     for (const { entry: e, date } of ch.pages) {
       blocks.push({ kind: 'heading', level: sub, text: e.name, anchor: anchorOf(e.id), toc: level === 1 });
       const place = e.type === 'event' && e.place ? ix.nameOf(e.place) : undefined;
@@ -149,7 +149,7 @@ export function storyBook(world: World, opts: BookOptions = {}): Doc {
       // The chapter's date sits at the top right of its opening page, not under the title.
       const d = look.dateStamps ? ix.date(chapterDate(ch)) : undefined;
       // A chapter titled only "Chapter 3" (or nothing) is just its number, never "Chapter 1. Chapter 3".
-      const text = !ch.title.trim() || bareChapterTitle(ch.title) ? msg`Chapter ${n + 1}` : msg`Chapter ${n + 1}. ${ch.title}`;
+      const text = !ch.title.trim() || bareChapterTitle(ch.title) ? msg`Chapter ${n + 1}` : msg`Chapter ${n + 1}. ${verbatim(ch.title)}`;
       blocks.push({ kind: 'heading', level: 1, text, toc: true, newPage: true, opener: true, ...(d ? { stamp: dateWithEra(d, m.calendar) } : {}) });
       blocks.push(...bodyBlocks(ch.body, ix));
     });
@@ -167,7 +167,7 @@ export function storyBook(world: World, opts: BookOptions = {}): Doc {
     if (!chapters.length) blocks.push({ kind: 'para', text: msg`This world has no events or notes yet.`, style: 'muted' });
     credit = msg`Assembled by ${GENERATOR} from the world's events and notes. The text is the author's own; Lore-Forge only orders and typesets it.`;
   }
-  const subtitle = m.book?.title ? msg`A story of ${m.name}` : msg`A Story Book`;
+  const subtitle = m.book?.title ? msg`A story of ${verbatim(m.name)}` : msg`A Story Book`;
   const trim = opts.trim ?? m.book?.trim ?? DEFAULT_TRIM;
   const rightHand = opts.rightHandChapters ?? m.book?.rightHandChapters ?? false;
   const author = m.book?.author?.trim();
@@ -178,11 +178,13 @@ export function storyBook(world: World, opts: BookOptions = {}): Doc {
     cover: {
       title,
       subtitle,
-      lines: author ? [msg`by ${author}`] : [],
+      lines: author ? [msg`by ${verbatim(author)}`] : [],
       art: bookCoverArt(world, look.coverTitleColor),
     },
     blocks: [...frontMatter(world, title, subtitle, credit, opts), { kind: 'toc' }, ...(look.dropCap === 'none' ? blocks : markDropCaps(blocks))],
     print: { trim: TRIMS[trim] ? trim : DEFAULT_TRIM, ...(rightHand ? { rightHand: true } : {}), look },
+    lang: textLanguage([title, ...(world.story ?? []).map((c) => `${c.title}\n${c.body}`), ...(world.story?.length ? [] : world.entries.map((e) => `${e.name}\n${e.body}`))].join('\n')),
+    ...(author ? { author } : {}),
   };
 }
 

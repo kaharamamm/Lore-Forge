@@ -47,7 +47,7 @@ images:
       tool: Grok Bot image generation
       prompt: Painterly fantasy concept art of Queen Samira, from its visual description
       date: "2026-11-05"
-      rights: Made for the Lore-Forge sample world; MIT like the rest of the repo
+      rights: Made for the Lore-Forge sample world; under the same licence as the rest of the repository
 ---
 
 Samira rode with the caravans before she was crowned, and she still sits on the palace steps instead of the throne when nobody important is watching. She trusts [[char-mr-camel|Mr Camel]] more than her own council.

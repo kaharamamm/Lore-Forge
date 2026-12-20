@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { writeNotices } from './scripts/notices.mjs';
 
 const watch = process.argv.includes('--watch');
 // The version About, Updates and the exports name: the release being built (the release workflow sets APP_VERSION),
@@ -34,9 +35,15 @@ await cp('src/renderer/index.html', 'dist/renderer/index.html');
 await cp('src/renderer/styles.css', 'dist/renderer/styles.css');
 // App icon: the SVG for the library and the favicon, the PNG for the window and taskbar (from `npm run icons`).
 await cp('src/renderer/icon.svg', 'dist/renderer/icon.svg');
+// The studio's logo (About, the library's footer).
+await cp('src/renderer/brand', 'dist/renderer/brand', { recursive: true });
 await cp('build/icon.png', 'dist/icon.png');
 await cp(createRequire(import.meta.url).resolve('@xyflow/react/dist/style.css'), 'dist/renderer/xyflow.css');
 await bundleFonts();
+// About reads Lore-Forge's own licence and notice, and the open-source parts' licences (made fresh unless watching).
+await cp('../../LICENSE', 'dist/LICENSE.txt');
+await cp('../../NOTICE', 'dist/NOTICE.txt');
+if (!watch || !existsSync('dist/THIRD-PARTY-NOTICES.txt')) writeNotices('dist/THIRD-PARTY-NOTICES.txt');
 
 /** The newest vX.Y.Z tag this checkout comes from, without the v; '' outside git or before the first release. */
 function tagVersion() {

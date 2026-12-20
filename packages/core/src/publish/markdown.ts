@@ -8,6 +8,9 @@ const slug = (s: string): string => s.toLowerCase().normalize('NFKD').replace(/[
  * `t` translates the few words the Markdown adds itself (the contents heading, the comment at the top), for a Doc
  * that was localized with localizeDoc: pass (s) => localize(s, table).
  */
+/** A path as a Markdown link target: spaces, "#", "?", brackets and "%" escaped, so "#x.png" is a file, not an anchor. */
+const linkPath = (path: string): string => path.replace(/[%\s#?()<>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
+
 export function toMarkdown(doc: Doc, imageHref: (file: string) => string = (f) => f, t: (text: string) => string = (s) => s): string {
   const out: string[] = [];
   const headings = doc.blocks.filter((b): b is Extract<Block, { kind: 'heading' }> => b.kind === 'heading' && !!b.toc);
@@ -35,13 +38,16 @@ export function toMarkdown(doc: Doc, imageHref: (file: string) => string = (f) =
         for (const [k, v] of b.rows) out.push(`- **${k}:** ${v}`);
         out.push('');
         break;
+      case 'break':
+        out.push('* * *', '');
+        break;
       case 'list':
         for (const i of b.items) out.push(`- ${i}`);
         out.push('');
         break;
       case 'image':
         // A map's heading names it already: no caption line.
-        out.push(`![${b.caption}](${imageHref(b.file).replace(/ /g, '%20')})`, '', ...(b.pins || !b.caption ? [] : [`*${b.caption}*`, '']));
+        out.push(`![${b.caption}](${linkPath(imageHref(b.file))})`, '', ...(b.pins || !b.caption ? [] : [`*${b.caption}*`, '']));
         for (const d of b.details) out.push(`- ${d}`);
         if (b.details.length) out.push('');
         for (const p of b.pins ?? []) out.push(`${p.n}. ${p.name}`);

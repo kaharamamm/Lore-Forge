@@ -27,7 +27,7 @@ export interface EpubOptions {
 
 const IMAGE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 
-const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const esc = (s: string): string => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Text with **bold** and *italic*, its line breaks kept. */
 const inline = (s: string): string => s.split('\n').map((line) => inlineRuns(line).map((r) => (r.bold ? `<strong>${esc(r.text)}</strong>` : r.italic ? `<em>${esc(r.text)}</em>` : esc(r.text))).join('')).join('<br/>');
@@ -51,7 +51,8 @@ h1, h2, h3 { line-height: 1.25; page-break-after: avoid; break-after: avoid; }
 h1.chapter { margin: 2.5em 0 1.2em; text-align: center; font-size: 1.5em; }
 h1.chapter .label { display: block; margin-bottom: 0.4em; font-size: 0.6em; font-weight: normal; letter-spacing: 0.15em; text-transform: uppercase; }
 p { margin: 0; text-indent: 1.3em; }
-p.first, h1 + p, h2 + p, h3 + p, figure + p { text-indent: 0; }
+p.first, h1 + p, h2 + p, h3 + p, figure + p, p.break + p { text-indent: 0; }
+p.break { margin: 1em 0; text-indent: 0; text-align: center; }
 p.first::first-letter { float: left; font-size: 3em; line-height: 0.85; padding: 0.05em 0.08em 0 0; }
 p.stamp { margin: -0.6em 0 1.5em; text-align: center; text-indent: 0; font-size: 0.85em; font-style: italic; }
 figure { margin: 1.2em 0; text-align: center; page-break-inside: avoid; break-inside: avoid; }
@@ -82,7 +83,8 @@ interface Section {
 /** The EPUB file of a Story Book, as bytes. `worldDir` is where its pictures are. */
 export async function renderEpub(doc: Doc, worldDir: string, options: EpubOptions = {}): Promise<{ bytes: Uint8Array; chapters: number; pictures: number; notes: string[] }> {
   const say = options.t ?? english;
-  const lang = options.lang?.trim() || 'en';
+  // The book's own language (its text), else the one asked for.
+  const lang = doc.lang?.trim() || options.lang?.trim() || 'en';
   const notes: string[] = [];
   const pictures = new Map<string, { name: string; type: string; data: Uint8Array }>();
 
@@ -146,6 +148,7 @@ export async function renderEpub(doc: Doc, worldDir: string, options: EpubOption
         return;
       }
       case 'para': add(`<p${b.dropCap ? ' class="first"' : ''}>${inline(b.text)}</p>`); return;
+      case 'break': add('<p class="break">*&#8195;*&#8195;*</p>'); return;
       case 'list': add(`<ul>${b.items.map((x) => `<li>${inline(x)}</li>`).join('')}</ul>`); return;
       case 'facts': add(`<dl>${b.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${inline(v)}</dd>`).join('')}</dl>`); return;
       case 'image': {
@@ -168,7 +171,7 @@ export async function renderEpub(doc: Doc, worldDir: string, options: EpubOption
   const jpeg = pic && 'data' in pic && pic.type === 'jpg';
   const coverFile = jpeg ? 'images/cover.jpg' : 'images/cover.png';
   const title = doc.cover.title || doc.title;
-  const author = options.author?.trim();
+  const author = options.author?.trim() || doc.author?.trim();
   const id = `urn:lore-forge:${(options.id ?? title).toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`;
   const modified = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const chapters = sections.filter((s) => s.chapter);

@@ -34,7 +34,7 @@ export const TYPE_EMOJI: Record<EntryType, string> = {
   event: '⚔️',
   note: '📜',
 };
-/** Icon (game-icons.net) for each entry type, used by the app and the PDF. */
+/** Icon for each entry type, used by the app and the PDF. */
 export const TYPE_ICON: Record<EntryType, IconName> = {
   character: 'person',
   place: 'castle',
@@ -168,7 +168,7 @@ export interface WorldCoverSettings {
   color?: string;
   /** Bottom of the gradient. The same as "color" for a plain cover; without it a darker shade of "color". */
   color2?: string;
-  /** game-icons.net emblem name, or "none". Without it one is picked by the world id. */
+  /** Emblem: an icon name, or "none". Without it one is picked by the world id. */
   icon?: string;
   /** Emblem colour. Default gold. */
   iconColor?: string;
@@ -373,7 +373,7 @@ export interface Look {
 
 /** Card picture choice: a game-icon, colours, or one of the entry's images. Missing parts use the defaults. */
 export interface Picture {
-  /** game-icons.net icon name, e.g. "castle". */
+  /** Icon name, e.g. "castle". */
   icon?: string;
   /** Background colour, #rrggbb or #rrggbbaa. */
   color?: string;

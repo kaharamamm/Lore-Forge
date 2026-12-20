@@ -4,7 +4,7 @@
  */
 import { join } from 'node:path';
 import { CODEX_TOOL_TIMEOUT_SEC } from '@lore-forge/mcp/clients';
-import type { AskAbout, AskAgentId, AskItem, AskNote } from '../shared/api.ts';
+import type { AskAbout, AskAgentId, AskItem, AskModel, AskNote } from '../shared/api.ts';
 
 /** The MCP server's name in both tools' settings, and the prefix of its tools in Claude Code ("mcp__lore-forge__"). */
 export const SERVER = 'lore-forge';
@@ -71,19 +71,79 @@ export interface ClaudeCaps {
   partial: boolean;
   dontAsk: boolean;
   settingSources: boolean;
+  /** --model and --effort: the model and effort chosen in Ask AI. */
+  model?: boolean;
+  effort?: boolean;
+  /** --input-format stream-json: how its model list is asked for. */
+  stdinJson?: boolean;
 }
 
 /** What Claude Code's --help says it can do; null when it lacks something Ask AI cannot do without. */
 export function claudeCaps(help: string): ClaudeCaps | null {
   if (!/--mcp-config/.test(help) || !/--strict-mcp-config/.test(help) || !/stream-json/.test(help) || !/--tools\b/.test(help)) return null;
-  return { partial: /--include-partial-messages/.test(help), dontAsk: /dontAsk/.test(help), settingSources: /--setting-sources/.test(help) };
+  return {
+    partial: /--include-partial-messages/.test(help), dontAsk: /dontAsk/.test(help), settingSources: /--setting-sources/.test(help),
+    model: /--model\b/.test(help), effort: /--effort\b/.test(help), stdinJson: /--input-format/.test(help),
+  };
+}
+
+/** A model or effort name as the tools write them ("opus", "claude-opus-5-5[1m]", "gpt-6.3-astra", "xhigh"). */
+export const MODEL_NAME = /^[\w.:@/[\]-]{1,100}$/;
+
+/** "default" (or nothing) leaves the choice to the tool itself. */
+const chosen = (v: string | undefined): string | undefined => (v && v !== 'default' && MODEL_NAME.test(v) ? v : undefined);
+
+/**
+ * Claude Code's models, from the answer to its "initialize" control request (stream-json): each with the effort
+ * levels it takes. Its own "default" comes first, as it is: the model Claude Code would pick by itself.
+ */
+export function claudeModels(response: unknown): AskModel[] {
+  const list = (response as { models?: unknown } | null)?.models;
+  if (!Array.isArray(list)) return [];
+  const out: AskModel[] = [];
+  for (const m of list as Record<string, unknown>[]) {
+    const id = typeof m['value'] === 'string' ? m['value'] : '';
+    if (!MODEL_NAME.test(id) || out.some((o) => o.id === id)) continue;
+    const efforts = Array.isArray(m['supportedEffortLevels']) ? (m['supportedEffortLevels'] as unknown[]).filter((e): e is string => typeof e === 'string' && MODEL_NAME.test(e)) : [];
+    out.push({
+      id, label: typeof m['displayName'] === 'string' && m['displayName'] ? m['displayName'] : id,
+      ...(typeof m['description'] === 'string' && m['description'] ? { description: m['description'] } : {}),
+      efforts: m['supportsEffort'] === false ? [] : efforts,
+      ...(id === 'default' ? { isDefault: true } : {}),
+    });
+  }
+  return out;
+}
+
+/** Codex's models, from its app server's "model/list" result: the ones it shows, with their reasoning efforts. */
+export function codexModels(result: unknown): AskModel[] {
+  const list = (result as { data?: unknown } | null)?.data;
+  if (!Array.isArray(list)) return [];
+  const out: AskModel[] = [];
+  for (const m of list as Record<string, unknown>[]) {
+    const id = typeof m['model'] === 'string' ? m['model'] : typeof m['id'] === 'string' ? m['id'] : '';
+    if (m['hidden'] === true || !MODEL_NAME.test(id) || out.some((o) => o.id === id)) continue;
+    const efforts = Array.isArray(m['supportedReasoningEfforts'])
+      ? (m['supportedReasoningEfforts'] as Record<string, unknown>[]).map((e) => e?.['reasoningEffort']).filter((e): e is string => typeof e === 'string' && MODEL_NAME.test(e))
+      : [];
+    out.push({
+      id, label: typeof m['displayName'] === 'string' && m['displayName'] ? m['displayName'] : id,
+      ...(typeof m['description'] === 'string' && m['description'] ? { description: m['description'] } : {}),
+      efforts,
+      ...(typeof m['defaultReasoningEffort'] === 'string' && efforts.includes(m['defaultReasoningEffort']) ? { defaultEffort: m['defaultReasoningEffort'] } : {}),
+      ...(m['isDefault'] === true ? { isDefault: true } : {}),
+    });
+  }
+  return out;
 }
 
 /**
  * Claude Code in print mode, streaming JSON, the prompt on stdin. Only Lore-Forge's tools: no built-in tool (no
  * shell, no file editing, no web), no other MCP server, and the book folder's own settings (hooks, servers) unread.
  */
-export function claudeArgs(o: { mcpConfig: string; context: string; session?: string; caps: ClaudeCaps }): string[] {
+export function claudeArgs(o: { mcpConfig: string; context: string; session?: string; caps: ClaudeCaps; model?: string; effort?: string }): string[] {
+  const model = o.caps.model ? chosen(o.model) : undefined;
+  const effort = o.caps.effort ? chosen(o.effort) : undefined;
   return [
     '-p', '--output-format', 'stream-json', '--verbose',
     ...(o.caps.partial ? ['--include-partial-messages'] : []),
@@ -93,6 +153,8 @@ export function claudeArgs(o: { mcpConfig: string; context: string; session?: st
     ...(o.caps.dontAsk ? ['--permission-mode', 'dontAsk'] : []),
     ...(o.caps.settingSources ? ['--setting-sources', 'user'] : []),
     '--append-system-prompt', o.context,
+    ...(model ? ['--model', model] : []),
+    ...(effort ? ['--effort', effort] : []),
     ...(o.session ? ['--resume', o.session] : []),
   ];
 }
@@ -123,7 +185,9 @@ const tomlString = (s: string): string => JSON.stringify(s);
  * Codex lets an MCP tool that changes something run only once approved, so Lore-Forge's own tools are approved
  * up front (default_tools_approval_mode); everything else stays off or read-only.
  */
-export function codexArgs(o: { server: ServerLaunch; dir: string; session?: string; caps: CodexCaps }): string[] {
+export function codexArgs(o: { server: ServerLaunch; dir: string; session?: string; caps: CodexCaps; model?: string; effort?: string }): string[] {
+  const model = chosen(o.model);
+  const effort = chosen(o.effort);
   const s = o.server;
   const env = Object.entries(s.env).map(([k, v]) => `${k}=${tomlString(v)}`).join(', ');
   const table = `mcp_servers.${SERVER}={command=${tomlString(s.command)}, args=[${s.args.map(tomlString).join(', ')}], env={${env}}, default_tools_approval_mode="approve", tool_timeout_sec=${CODEX_TOOL_TIMEOUT_SEC}}`;
@@ -132,6 +196,8 @@ export function codexArgs(o: { server: ServerLaunch; dir: string; session?: stri
     ...(o.caps.ignoreUserConfig ? ['--ignore-user-config'] : []),
     '-c', 'approval_policy="never"', '-c', 'sandbox_mode="read-only"', '-c', table,
     ...o.caps.disable.flatMap((f) => ['--disable', f]),
+    ...(model ? ['-m', model] : []),
+    ...(effort ? ['-c', `model_reasoning_effort=${tomlString(effort)}`] : []),
   ];
   return o.session ? ['exec', 'resume', o.session, ...common, '-'] : ['exec', ...common, '-C', o.dir, '-'];
 }

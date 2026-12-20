@@ -12,6 +12,7 @@ import { findExisting, reconcile, ruleExtractor, type Extraction, type Proposal,
 import { msg, rewritten, verbatim } from './i18n.ts';
 import { DEFAULT_STATUS, LIFECYCLE, statusOf } from './lifecycle.ts';
 import { afterDeath, beforeBirth, dateOrder, deadMarkedAlive, parentBornAfterChild, parentCycle, participantNotExisting, placeNotExisting, twoPlacesAtOnce } from './rules/index.ts';
+import { idKey } from './parse.ts';
 import { slugify } from './story.ts';
 import { normalizeName, STORY_REF_PREFIX, WorldIndex } from './world-index.ts';
 import { statusWord } from './words.ts';
@@ -24,8 +25,10 @@ const ID_PREFIX: Record<EntryType, string> = { character: 'char', place: 'place'
 /** A free entry id like "char-camel" (then "char-camel-2"). */
 export function newEntryId(type: EntryType, name: string, taken: ReadonlySet<string>): string {
   const base = `${ID_PREFIX[type]}-${slugify(name)}`;
+  // Compared by file name, so a new id never lands in the file of "Char-A" or "char-a.b".
+  const keys = new Set([...taken].map(idKey));
   let id = base;
-  for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+  for (let n = 2; keys.has(idKey(id)); n++) id = `${base}-${n}`;
   return id;
 }
 

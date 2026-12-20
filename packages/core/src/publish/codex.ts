@@ -32,7 +32,7 @@ export function imageBlock(img: RefImage, entry: Entry, look?: Look): Block {
     p.sources?.length && msg`Sources: ${p.sources.join('; ')}`,
     p.rights && msg`Rights: ${p.rights}`,
   ].filter((x): x is string => typeof x === 'string');
-  const caption = look ? msg`${entry.name}: ${viewLabel(img.view)} (${look.name || look.id})` : msg`${entry.name}: ${viewLabel(img.view)}`;
+  const caption = look ? msg`${verbatim(entry.name)}: ${viewLabel(img.view)} (${verbatim(look.name || look.id)})` : msg`${verbatim(entry.name)}: ${viewLabel(img.view)}`;
   return { kind: 'image', file: img.file, caption, details };
 }
 
@@ -64,8 +64,9 @@ function entryFacts(e: Entry, ix: WorldIndex, file: string | undefined): [string
       break;
     case 'event':
       rows.push([msg`Date`, showDate(e.date, ix)], [msg`Until`, showDate(e.end, ix)], [msg`Place`, ref(e.place)]);
-      rows.push([msg`Participants`, e.participants?.map((p) => `${ix.nameOf(p.id)}${p.role ? ` (${p.role})` : ''}`).join(', ')]);
-      rows.push([msg`What happened`, e.actions?.map((a) => `${ix.nameOf(a.actor)} ${a.verb}${a.target ? ` ${ix.nameOf(a.target)}` : ''}`).join('; ')]);
+      // Half-filled rows (an empty id, actor or target, as the editor saves them) are left out.
+      rows.push([msg`Participants`, e.participants?.filter((p) => p.id?.trim()).map((p) => `${ix.nameOf(p.id)}${p.role ? ` (${p.role})` : ''}`).join(', ')]);
+      rows.push([msg`What happened`, e.actions?.filter((a) => a.actor?.trim() && a.verb?.trim()).map((a) => `${ix.nameOf(a.actor)} ${a.verb}${a.target?.trim() ? ` ${ix.nameOf(a.target)}` : ''}`).join('; ')]);
       break;
     case 'note':
       rows.push([msg`Date`, showDate(e.date, ix)]);
@@ -88,6 +89,7 @@ function triples(ix: WorldIndex): Triple[] {
   const out: Triple[] = [];
   for (const e of ix.entries) {
     for (const r of e.relations ?? []) {
+      if (!r.target?.trim() || !r.type?.trim()) continue;
       const t = ix.resolve(r.target);
       const when = r.from || r.to ? span(r.from, r.to, ix) : undefined;
       out.push({ from: e, type: r.type, to: t?.name ?? msg`${verbatim(r.target)} (missing)`, ...(t ? { toEntry: t } : {}), ...(when ? { when } : {}) });
@@ -99,7 +101,7 @@ function triples(ix: WorldIndex): Triple[] {
   }
   return out;
 }
-const tripleText = (t: Triple): string => (t.when ? msg`${t.from.name}: ${rel(t.type)} ${t.to} (${t.when})` : msg`${t.from.name}: ${rel(t.type)} ${t.to}`);
+const tripleText = (t: Triple): string => (t.when ? msg`${verbatim(t.from.name)}: ${rel(t.type)} ${t.to} (${t.when})` : msg`${verbatim(t.from.name)}: ${rel(t.type)} ${t.to}`);
 
 function eventsOf(e: Entry, ix: WorldIndex): string[] {
   const out: string[] = [];
@@ -112,7 +114,7 @@ function eventsOf(e: Entry, ix: WorldIndex): string[] {
     ];
     if (!roles.length) continue;
     const what = joined([...new Set(roles)], '; ');
-    out.push(ev.date ? msg`${ev.name} (${showDate(ev.date, ix)}): ${what}` : msg`${ev.name}: ${what}`);
+    out.push(ev.date ? msg`${verbatim(ev.name)} (${showDate(ev.date, ix)}): ${what}` : msg`${verbatim(ev.name)}: ${what}`);
   }
   return out;
 }
@@ -156,14 +158,14 @@ function entrySection(e: Entry, ix: WorldIndex, world: World, all: Triple[], men
     const inner: Block[] = [{ kind: 'prompt', label: e.type === 'place' ? msg`Image prompt (establishing shot)` : msg`Image prompt`, text: brief.prompt }];
     if (brief.turnaround) inner.push({ kind: 'prompt', label: msg`3D turnaround brief`, text: brief.turnaround });
     if (brief.missing.length) inner.push({ kind: 'para', text: msg`Not described yet (add for a better brief): ${joined(brief.missing, ', ')}.`, style: 'muted' });
-    return { kind: 'box', title: look ? msg`Art brief: ${e.name} (${look.name || look.id})` : msg`Art brief: ${e.name}`, blocks: inner };
+    return { kind: 'box', title: look ? msg`Art brief: ${verbatim(e.name)} (${verbatim(look.name || look.id)})` : msg`Art brief: ${verbatim(e.name)}`, blocks: inner };
   };
   const brief = briefBox();
   if (brief) blocks.push(brief);
 
   // Each look: when and why, what it changes, its pictures and its own art brief.
   for (const look of e.looks ?? []) {
-    blocks.push({ kind: 'heading', level: 3, text: msg`Look: ${look.name || look.id}` });
+    blocks.push({ kind: 'heading', level: 3, text: msg`Look: ${verbatim(look.name || look.id)}` });
     const rows: [string, string][] = [];
     const when = lookWhen(look, ix);
     if (when) rows.push([msg`When`, when]);
@@ -187,7 +189,7 @@ function mapSections(world: World): Block[] {
     const places = [...model.pins].sort((a, b) => a.entry.name.localeCompare(b.entry.name));
     blocks.push({ kind: 'heading', level: 2, text: map.name, anchor: `map-${map.id}`, toc: true, icon: 'treasure-map' });
     // The place it shows, unless the map is named after it already.
-    if (model.place && normalizeName(model.place.name) !== normalizeName(map.name)) blocks.push({ kind: 'para', text: msg`A map of ${model.place.name}.`, style: 'muted' });
+    if (model.place && normalizeName(model.place.name) !== normalizeName(map.name)) blocks.push({ kind: 'para', text: msg`A map of ${verbatim(model.place.name)}.`, style: 'muted' });
     blocks.push({ kind: 'image', file: map.image, caption: map.name, details: [], pins: places.map((p, i) => ({ n: i + 1, x: p.x, y: p.y, name: p.entry.name, id: p.entry.id })) });
     if (!places.length) blocks.push({ kind: 'para', text: msg`No places are pinned on this map yet.`, style: 'muted' });
   }
@@ -241,7 +243,7 @@ export function worldCodex(world: World, options: CodexOptions = {}): Doc {
 
   if (opts.about) blocks.push(
     { kind: 'heading', level: 1, text: msg`About this document`, toc: true, newPage: true },
-    { kind: 'para', text: msg`This World Codex was generated by Lore-Forge from the world files of "${m.name}". It lists every entry with its structured facts, relationships, visual description, the author's text and the reference images with their provenance. Characters, places, items and events end with an **art brief**: a ready-to-use image prompt and, for characters and items, a 3D turnaround brief built from the visual description.` },
+    { kind: 'para', text: msg`This World Codex was generated by Lore-Forge from the world files of "${verbatim(m.name)}". It lists every entry with its structured facts, relationships, visual description, the author's text and the reference images with their provenance. Characters, places, items and events end with an **art brief**: a ready-to-use image prompt and, for characters and items, a 3D turnaround brief built from the visual description.` },
     { kind: 'para', text: msg`Dates use the world's own calendar and always name their era (for example "1920 AS"); "c." means approximate. Names in the text are resolved from links. Consistency warnings that are still open are listed in the appendix. A Markdown copy of the same content (codex.md) is written next to the PDF for tools that read text.` },
   );
 
@@ -254,9 +256,9 @@ export function worldCodex(world: World, options: CodexOptions = {}): Doc {
     { kind: 'facts', rows: [
       ...cal.eras.map((e): [string, string] => [
         msg`Era ${verbatim(e.id)}`,
-        e.id === cal.defaultEra ? msg`${e.name}; its year 1 is absolute year ${e.start} (default era)` : msg`${e.name}; its year 1 is absolute year ${e.start}`,
+        e.id === cal.defaultEra ? msg`${verbatim(e.name)}; its year 1 is absolute year ${e.start} (default era)` : msg`${verbatim(e.name)}; its year 1 is absolute year ${e.start}`,
       ]),
-      [msg`Months`, joined(monthsOf(cal).map((mo) => msg`${mo.name} (${mo.days} days)`), ', ')],
+      [msg`Months`, joined(monthsOf(cal).map((mo) => msg`${verbatim(mo.name)} (${mo.days} days)`), ', ')],
       [msg`Approximate dates`, msg`"~" or "c." widens a date by ${cal.approxYears ?? 5} years either way`],
     ] },
   );
@@ -278,8 +280,8 @@ export function worldCodex(world: World, options: CodexOptions = {}): Doc {
     for (const p of [life.start, life.end]) {
       if (!p) continue;
       const what = e.type === 'event'
-        ? e.place ? msg`${e.name} ${p.word} (at ${ix.nameOf(e.place)})` : msg`${e.name} ${p.word}`
-        : e.type === 'note' ? msg`Lore: ${e.name}` : msg`${e.name} ${p.word}`;
+        ? e.place ? msg`${verbatim(e.name)} ${p.word} (at ${ix.nameOf(e.place)})` : msg`${verbatim(e.name)} ${p.word}`
+        : e.type === 'note' ? msg`Lore: ${verbatim(e.name)}` : msg`${verbatim(e.name)} ${p.word}`;
       moments.push({ lo: p.date.lo, text: msg`${dateWithEra(p.date, cal)}: ${what}` });
     }
   }
@@ -295,7 +297,7 @@ export function worldCodex(world: World, options: CodexOptions = {}): Doc {
   const names: [string, string][] = [];
   for (const e of world.entries) {
     names.push([e.name, e.pronunciation ? msg`${TYPE_SINGULAR[e.type]} (${verbatim(e.id)}), said ${verbatim(e.pronunciation)}` : msg`${TYPE_SINGULAR[e.type]} (${verbatim(e.id)})`]);
-    for (const a of e.aliases ?? []) names.push([a, msg`${TYPE_SINGULAR[e.type]}: alias of ${e.name}`]);
+    for (const a of e.aliases ?? []) names.push([a, msg`${TYPE_SINGULAR[e.type]}: alias of ${verbatim(e.name)}`]);
   }
   names.sort((a, b) => normalizeName(a[0]).localeCompare(normalizeName(b[0])));
   blocks.push({ kind: 'heading', level: 1, text: msg`Glossary of names`, toc: true, newPage: true }, { kind: 'facts', rows: names });
@@ -310,7 +312,7 @@ export function worldCodex(world: World, options: CodexOptions = {}): Doc {
 
   return {
     kind: 'codex',
-    title: msg`${m.name}: World Codex`,
+    title: msg`${verbatim(m.name)}: World Codex`,
     cover: {
       title: m.name,
       subtitle: msg`World Codex`,

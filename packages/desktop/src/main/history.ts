@@ -119,8 +119,10 @@ async function writeWhole(file: string, data: string | Buffer): Promise<void> {
     await rename(tmp, file);
   } catch (e) {
     await rm(tmp, { force: true }).catch(() => undefined);
-    // A file another program holds open cannot be replaced on Windows: write it in place instead.
-    if (existsSync(dirname(file))) await writeFile(file, data);
+    // A file another program holds open cannot be replaced on Windows: write it in place instead. Any other failure (a
+    // full disk) is passed on: writing in place then would leave the file cut short.
+    const code = (e as NodeJS.ErrnoException).code;
+    if ((code === 'EPERM' || code === 'EBUSY' || code === 'EACCES') && existsSync(dirname(file))) await writeFile(file, data);
     else throw e;
   }
 }
@@ -139,6 +141,8 @@ export class BookHistory {
   readonly root: string;
   /** The book's files at the last look: their hashes stay good while size and time stay the same. */
   private known: Manifest = {};
+  /** Ask AI tasks begun and not finished yet. */
+  private readonly running = new Set<Pending>();
   private chain: Promise<unknown> = Promise.resolve();
 
   constructor(dir: string, root: string) {
@@ -352,7 +356,11 @@ export class BookHistory {
 
   /** Before an Ask AI task: the book's files now, their contents kept, so the task can be undone. */
   begin(): Promise<Pending> {
-    return this.queue(async () => ({ at: Date.now(), files: await this.scan(true), app: new Set<string>() }));
+    return this.queue(async () => {
+      const p: Pending = { at: Date.now(), files: await this.scan(true), app: new Set<string>() };
+      this.running.add(p);
+      return p;
+    });
   }
 
   /**
@@ -361,6 +369,16 @@ export class BookHistory {
    */
   finish(p: Pending, label: string): Promise<Task | null> {
     return this.queue(async () => {
+      try {
+        return await this.record(p, label);
+      } finally {
+        this.running.delete(p);
+      }
+    });
+  }
+
+  private async record(p: Pending, label: string): Promise<Task | null> {
+    {
       const now = await this.scan(false);
       const files: TaskFile[] = [];
       for (const path of new Set([...Object.keys(p.files), ...Object.keys(now)])) {
@@ -382,7 +400,7 @@ export class BookHistory {
       await writeWhole(join(this.root, 'tasks', `${task.id}.json`), JSON.stringify(task));
       await this.pruneTasks();
       return task;
-    });
+    }
   }
 
   private async loadTask(id: string): Promise<Task | null> {
@@ -440,6 +458,8 @@ export class BookHistory {
   /** Contents that no kept snapshot or task refers to are deleted. */
   private async sweep(keep: SnapshotInfo[]): Promise<void> {
     const used = new Set<string>();
+    // A running Ask AI task's "before" contents are not in any snapshot yet: they stay, so the task can be undone.
+    for (const p of this.running) for (const f of Object.values(p.files)) used.add(f.h);
     for (const s of keep) for (const f of Object.values((await this.load(s.id))?.files ?? {})) used.add(f.h);
     try {
       for (const f of await readdir(join(this.root, 'tasks'))) {

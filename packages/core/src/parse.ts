@@ -132,9 +132,10 @@ function keepDateText(contents: YamlNode | null): void {
 export function splitFrontMatter(content: string): { data: unknown; body: string } | { error: string } {
   const text = content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   if (!text.startsWith('---\n')) return { error: msg`File must start with a "---" front-matter block.` };
-  const end = text.indexOf('\n---', 4);
+  // From the newline that ends the opening line, so an empty header ("---" right after "---") closes too.
+  const end = text.indexOf('\n---', 3);
   if (end === -1) return { error: msg`Front-matter block is not closed with "---".` };
-  const yamlText = text.slice(4, end);
+  const yamlText = end > 4 ? text.slice(4, end) : '';
   const rest = text.slice(end + 4).replace(/^[^\n]*\n?/, '');
   try {
     const doc = parseDocument(yamlText);
@@ -329,9 +330,13 @@ export function serializeEntry(entry: Entry): string {
   return `---\n${yamlText}---\n\n${body.replace(/^\n+/, '')}${body.endsWith('\n') || body === '' ? '' : '\n'}`;
 }
 
+/** The file name an id gets ("Char-A" and "char-a" share one, so do "char-a.b" and "char-a-b"); ids that share it collide. */
+export function idKey(id: string): string {
+  return id.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'entry';
+}
+
 export function entryPath(entry: Pick<Entry, 'id' | 'type'>): string {
-  const slug = entry.id.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'entry';
-  return `${TYPE_FOLDERS[entry.type]}/${slug}.md`;
+  return `${TYPE_FOLDERS[entry.type]}/${idKey(entry.id)}.md`;
 }
 
 /**

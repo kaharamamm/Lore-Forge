@@ -24,6 +24,10 @@ Lore-Forge'daki tüm önemli değişiklikler burada listelenir. Biçim [Keep a C
 - **Planlama panosu.** Hikâye'deki **Pano** her bölümü tarihi, bakış açısı, içinde olanlar ve ne durumda olduğuyla (fikir, taslak, düzeltildi ya da bitti) bir kart olarak gösteriyor. Kartları sürükleyerek bölümlerin sırasını değiştirebilir, henüz yazmadığınız bölümler için kart ekleyebilirsiniz. Kartların altındaki tablo hangi bölümde kimin olduğunu gösteriyor ve uzun süre ortadan kaybolan bir karakteri belirtiyor. Lore-Forge'a bağlı yapay zekâ uygulamaları da bölümleri bu şekilde planlayabiliyor.
 - **Adın okunuşu.** Bir kaydın **Telaffuz** alanı ("ka-me-LA-mam": heceler kısa çizgiyle, vurgulu hece büyük harfle), Lore-Forge'un seslerinin sesli okurken adı nasıl söyleyeceğini belirliyor. **Dinle** düğmesi adı okuyor; telaffuz Dünya Kodeksi'nde ve web sitesinde de görünüyor. Lore-Forge'a bağlı yapay zekâ uygulamaları da bu alanı doldurabiliyor.
 - **Yeni kitap için hazır başlangıçlar.** **Yeni kitap** penceresinde **Şununla başla** var: Boş'un yanında Destansı fantastik, Masal, Gizem, Korku, Bilimkurgu ve Oyun dünyası. Her biri uygun bir takvim (çağlar ya da on iki ayıyla bildiğimiz takvim), bir yazı üslubu, bir resim üslubu ve bir kapak getiriyor; Oyun dünyası ayrıca oyun verisi için özel alanlar da getiriyor. Dünya ayarlarındaki hazır üsluplara Bilimkurgu yazı üslubu da eklendi.
+- **Yapay zekâ modelini seçin.** **Yapay zekâya sor** bölümünde Claude Code ya da Codex'in hangi modeli kullanacağını ve çabasını (ne kadar düşüneceğini) seçebilirsiniz. Liste uygulamanın kendisinden gelir; yeni bir model Lore-Forge güncellemesi olmadan görünür.
+- **Resim modelini seçin.** Bir API anahtarı kayıtlıyken **Yapay zekâ bağla → Resimler**, anahtarın kullanabildiği tüm görsel modellerini hizmetin şu anki listesiyle gösterir ve birini seçebilirsiniz. Varsayılan yine en yenisidir.
+- **Kendi üsluplarınız ve başlangıçlarınız.** Dünya ayarlarında **+ Üslubum olarak kaydet** bir yazı ya da resim üslubunu bu bilgisayardaki tüm kitaplar için saklar; **Yeni kitaplar için başlangıç olarak kaydet…** kitabın takvimini, üsluplarını, alanlarını ve kapağını **Yeni kitap** için bir başlangıç olarak saklar. Sizinkiler hazır olanlardan sonra gelir ve kaldırılabilir.
+- **Lore-Forge'u kim yapıyor.** **Hakkında**, Ahmet Kadir Zengin'in yaptığı MCVC Games yapımı Lore-Forge'u lisansı ve bildirimiyle gösterir; açık kaynak parçaların lisansları **Açık kaynak lisansları** altındadır. Kütüphanenin altında sürüm, lisans ve kaynak kodu bağlantılarının olduğu bir alt bilgi var. Dışa aktardığınız kitaplarda Lore-Forge markası yer almaz.
 
 ### Değişenler
 
@@ -34,6 +38,8 @@ Lore-Forge'daki tüm önemli değişiklikler burada listelenir. Biçim [Keep a C
 - Hikâye'de **Değiştir…**, **Yapay zekâya sor** ve **Sesli oku** düğmeleri, başlık ne kadar uzun olursa olsun, her zaman bölüm başlığının altında kendi satırlarında duruyor.
 - **Turu başlat** artık Harita, Yapay zekâya sor, planlama panosu ile Hikâye Kitabı ve Dünya Kodeksi adımlarını da gösteriyor; Değiştir, Sesli oku, Paylaş… ve telaffuzların yerini de anlatıyor. Turda on iki adım var.
 - İlişkiler'de grafiğin altındaki kartlar (Müttefikler ve düşmanlar, Mülkler, Olaylar ve diğerleri) her kaydı, altı renkli çizgili bir ad yerine kenar çubuğundaki gibi resmiyle birlikte yuvarlak bir etikette gösteriyor. Bir olayın tarihi adının yanında duruyor.
+- **Lore-Forge'un kendi simgeleri.** Uygulamadaki, kapaklardaki ve dışa aktarılan kitaplardaki tüm simgeler artık Lore-Forge için çizildi. Adları aynı kaldı; kitaplar amblemlerini korur.
+- **Yapay zekâ bağla** ve **Yapay zekâya sor** yalnızca bu bilgisayarda bulunan yapay zekâ uygulamalarını listeler. Cursor artık Yapay zekâ bağla'da sunulmuyor; başka her uygulama **Ayarları kopyalayın** ile bağlanabilir.
 
 ### Düzeltilenler
 
@@ -46,6 +52,12 @@ Lore-Forge'daki tüm önemli değişiklikler burada listelenir. Biçim [Keep a C
 - Uygulama Türkçeyken İngilizce bir kitabın adı, bölüm başlıkları ve adları başlık yazı tipinde İngilizce "I" harfini koruyor (artık "HUMMİNG" değil); uygulama İngilizceyken de Türkçe bir kitabınkiler "İ" harfini koruyor. Dil, kitabın kendi metninden anlaşılıyor.
 - Windows'ta `lore` komutu ve VS Code ya da Cursor terminalinden başlatılan Lore-Forge artık bir çökme raporlama hatası (`registration_protocol_win.cc ... CreateFile`) yazmıyor.
 - Örnek dünyada Su Kâhyası yeniden hikâyedeki gibi Malquor adını taşıyor; Hikâye artık onu yeni bir karakter olarak önermiyor.
+- **Hikâye Kitabı ve Dünya Kodeksi çıktıları.** Türkçe kitaplar Türkçe kurallarla hecelenir ve büyük harfe çevrilir (i, İ olur); kitabın dili ve yazarı PDF, Word ve e-kitap bilgilerine yazılır. Sahne araları her biçimde ara olarak basılır, tırnakla açılan bir bölüm büyük ilk harfini korur ve uzun bir içindekiler artık ilk bölümün üstüne taşmaz. Gizli denetim karakterleriyle yapıştırılan metin temiz basılır.
+- **Yapay zekâya sor sonrası Geri al.** Görev sürerken eski geçmiş temizlenirse Geri al, bölümün görevden önceki metnini kaybedebiliyordu. Lore-Forge artık onu saklıyor.
+- **Kaydetme.** Başka bir programın kilitlemesi dışında bir nedenle yazılamayan bir dosya artık bunu söylüyor; eskiden güvenlik kopyası olmadan yerinde yazılıyordu. Kaydedilirken silinen bir dosya kaydın bitmesini bekler, çöpe taşınan bir kitap artık izlenmez ve benzer adlı iki yeni kitap (Türkçe harfler dahil) ayrı klasörler alır.
+- **Kitabı düzenleyen yapay zekâ uygulamaları.** Yapay zekâ uygulamalarından aynı anda gelen iki değişiklik artık birbirinin üzerine yazmaz, araya eklenen bir bölüm sırayı korur ve 30 MB'tan büyük bir resim bir iletiyle reddedilir.
+- Codex'in hâlâ çizdiği resimler Lore-Forge kapanınca durur, `.deb` üzerinden kurulan bir güncelleme Lore-Forge'u yeniden başlatır.
+- `lore` komutu `-o` dosya uzantısını denetler, yazacağı klasörü oluşturur ve bir şey başarısız olunca hata koduyla biter.
 
 ## [1.2.0] - 2026-11-09
 

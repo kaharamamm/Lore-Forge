@@ -89,6 +89,7 @@ export function bookSite(world: World, codex: Doc, story: Doc | undefined, opts:
       case 'para': return `<p${b.style ? ` class="${b.style}"` : b.dropCap ? ' class="opening"' : ''}>${text(b.text, page)}</p>`;
       case 'front': return `<section class="front front-${b.role}">${b.lines.filter((l) => l !== '').map((l) => `<p>${text(l, page, false)}</p>`).join('')}</section>`;
       case 'facts': return `<dl class="facts">${b.rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${text(v, page, 'always')}</dd></div>`).join('')}</dl>`;
+      case 'break': return '<p class="scene-break" aria-hidden="true">*&#8195;*&#8195;*</p>';
       case 'list': return `<ul>${b.items.map((x) => `<li>${text(x, page)}</li>`).join('')}</ul>`;
       case 'image':
         files.add(b.file);
@@ -153,6 +154,7 @@ const CSS = `
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 Georgia, 'DejaVu Serif', 'Times New Roman', serif; }
 a { color: var(--link); text-decoration-color: rgb(122 74 18 / 0.35); text-underline-offset: 2px; }
+.scene-break { text-align: center; margin: 1.4em 0; color: var(--muted); }
 a:hover { text-decoration-color: currentColor; }
 .icon { width: 1em; height: 1em; vertical-align: -0.12em; margin-right: 0.35em; fill: currentColor; }
 .icon.mark { margin: 0 0 0 0.35em; opacity: 0.7; }

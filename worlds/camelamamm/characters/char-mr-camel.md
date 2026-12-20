@@ -68,14 +68,14 @@ images:
       tool: Grok Bot image generation
       prompt: Painterly fantasy concept art of Mr Camel, from its visual description
       date: "2026-11-05"
-      rights: Made for the Lore-Forge sample world; MIT like the rest of the repo
+      rights: Made for the Lore-Forge sample world; under the same licence as the rest of the repository
   - file: images/char-mr-camel/concept-mr-camel.gif
     view: concept
     provenance:
       tool: Python (Pillow), animated over the three-quarter painting
       prompt: Steam rising from the kettle's spout, a glint across the brass and a sparkle on the spectacles, looping
       date: "2026-11-08"
-      rights: Made for the Lore-Forge sample world; MIT like the rest of the repo
+      rights: Made for the Lore-Forge sample world; under the same licence as the rest of the repository
 ---
 
 Mr Camel keeps [[place-patient-kettle|The Patient Kettle]], the smallest tea house in [[place-camelamamm|Camelamamm]]. As a young camel he read maps for the long caravans of the [[place-sunsea|Sunsea]], until his old teacher [[char-ozra|Ozra]] left him her map and told him to stay home and listen.

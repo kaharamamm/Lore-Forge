@@ -4,12 +4,12 @@
  * the desktop app, so files written here look exactly like files the app writes.
  */
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import YAML from 'yaml';
 import {
   analyzeStory, applyFields, bodyLinks, calendarProblems, chapterDate, chapterPath, chapterStatus, check, cleanCoverSettings, customFields, DATE_FORMATS_HINT, fieldKey, parseCustomFields,
-  DEFAULT_STATUS, DETAIL_FIELDS, ENTRY_TYPES, entryPath, findMap, isStoryFact, LIFECYCLE, lookAt, lookImages, lookVisual, lookWhen, mapModel, newEntryId, newLookId, newMapId, PICTURE_VIEW, picturePrompt, pinNumber, withoutPin,
+  DEFAULT_STATUS, DETAIL_FIELDS, ENTRY_TYPES, entryPath, findMap, idKey, isStoryFact, LIFECYCLE, lookAt, lookImages, lookVisual, lookWhen, mapModel, newEntryId, newLookId, newMapId, PICTURE_VIEW, picturePrompt, pinNumber, withoutPin,
   normalizeName, parseEntry, proposalEntry, relationFits, relationKind, serializeEntry, slugify, sortChapters, splitFrontMatter, storyBook, TRIMS,
   TYPE_LABELS, TYPE_SINGULAR, wordCount, WorldIndex, worldCodex,
   insertPicture, pictureLine, proseOnly, scenePrompt, STORY_PICTURES_FOLDER, withArtStyle, type SceneBrief,
@@ -20,6 +20,8 @@ import {
   createWorld, duplicateWorld, listModels, loadWorld, moveModels, saveChapter, saveEntry, saveIntended, saveStoryIgnored, uniqueWorldDir,
 } from '@lore-forge/core/node';
 import { writeDocx, writeEpub, writePublication } from '@lore-forge/pdf';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { sniffImage } from './images.ts';
 import type { Library } from './library.ts';
 
 export type Obj = Record<string, unknown>;
@@ -72,7 +74,7 @@ function cleanCalendar(c: Calendar): Calendar {
 }
 
 /** Changes world.json in place, keeping every key Lore-Forge does not know about. */
-export async function patchBook(dir: string, patch: BookPatch): Promise<void> {
+async function patchBookNow(dir: string, patch: BookPatch): Promise<void> {
   const raw = await readManifestRaw(dir);
   if (patch.name?.trim()) raw['name'] = patch.name.trim();
   for (const k of ['description', 'artStyle', 'writingStyle'] as const) {
@@ -399,9 +401,12 @@ export interface SaveOutcome {
  * one: see mergeLooks). Others are created; ids come from the type and name ("char-mr-camel"). Names of entries in
  * the same call can be used as references. A removed look's pictures and 3D models go back to the Default look.
  */
-export async function saveEntries(dir: string, items: EntryInput[]): Promise<SaveOutcome> {
+async function saveEntriesNow(dir: string, items: EntryInput[]): Promise<SaveOutcome> {
   let world = await loadWorld(dir);
-  const taken = new Set(world.entries.map((e) => e.id));
+  // Ids whose pictures or 3D models are still on disk (a deleted entry's, kept for the app's undo) stay taken, so a
+  // new entry never picks those up.
+  const leftOver = (sub: string) => readdir(join(dir, sub), { withFileTypes: true }).then((l) => l.filter((d) => d.isDirectory()).map((d) => d.name), () => [] as string[]);
+  const taken = new Set([...world.entries.map((e) => e.id), ...(await leftOver('images')), ...(await leftOver('models'))]);
   const problems: string[] = [];
   const notes: string[] = [];
   type Plan = { item: EntryInput; type: EntryType; name: string; id: string; existing?: Entry };
@@ -420,7 +425,17 @@ export async function saveEntries(dir: string, items: EntryInput[]): Promise<Sav
       const type = (existing?.type ?? typeText) as EntryType | undefined;
       const name = (typeof item.name === 'string' && item.name.trim()) || existing?.name;
       if (!type || !name) throw new Error('a new entry needs a "type" and a "name"');
-      const id = existing?.id ?? (item.id && /^[A-Za-z0-9][\w-]*$/.test(item.id) && !taken.has(item.id) ? item.id : newEntryId(type, name, taken));
+      // The same entry twice in one call (by id, or a new one by type and name): one change, later fields winning,
+      // so the second item never undoes the first or makes a second entry.
+      const same = plans.find((p) => (existing ? p.existing?.id === existing.id : !p.existing && p.type === type && normalizeName(p.name) === normalizeName(name)) || (!!item.id && p.id === item.id));
+      if (same) {
+        same.item = { ...same.item, ...item };
+        if (typeof item.name === 'string' && item.name.trim()) same.name = item.name.trim();
+        continue;
+      }
+      // An id of its own is kept only when no other entry has its file name ("Char-A" would land in char-a.md).
+      const own = item.id && /^[A-Za-z0-9][\w-]*$/.test(item.id) && ![...taken].some((t) => idKey(t) === idKey(item.id!));
+      const id = existing?.id ?? (own ? item.id! : newEntryId(type, name, taken));
       taken.add(id);
       plans.push({ item, type, name: name.trim(), id, ...(existing ? { existing } : {}) });
     } catch (e) {
@@ -547,11 +562,20 @@ function mergePins(have: readonly MapPin[], input: unknown, maps: readonly World
   return { pins, notes };
 }
 
-export async function deleteEntry(dir: string, ref: string): Promise<{ id: string; name: string; file: string }> {
+async function deleteEntryNow(dir: string, ref: string): Promise<{ id: string; name: string; file: string }> {
   const world = await loadWorld(dir);
   const e = findEntry(world, ref);
+  // A name two entries share is not enough to delete one of them: the assistant has to say which, by id.
+  if (e.id !== ref.trim()) {
+    const want = normalizeName(ref).replace(/^the /, '');
+    const all = world.entries.filter((x) => [x.name, ...(x.aliases ?? [])].some((n) => normalizeName(n).replace(/^the /, '') === want));
+    if (all.length > 1) throw new Error(`${all.length} entries are called "${ref.trim()}": ${all.map((x) => `${x.name} (${x.id}, ${x.type})`).join(', ')}. Give the id of the one to delete; nothing was deleted.`);
+  }
   const file = world.files[e.id] ?? entryPath(e);
   await rm(join(dir, file), { force: true });
+  // Its intended marks go with it, as in the app: an entry made later with the same id starts without them.
+  const marks = world.intended.filter((m) => !m.warningId.split(':').includes(e.id));
+  if (marks.length !== world.intended.length) await saveIntended(dir, marks);
   return { id: e.id, name: e.name, file };
 }
 
@@ -568,7 +592,7 @@ export interface LinkInput {
   remove?: boolean;
 }
 
-export async function linkEntries(dir: string, links: LinkInput[]): Promise<{ done: string[]; problems: string[] }> {
+async function linkEntriesNow(dir: string, links: LinkInput[]): Promise<{ done: string[]; problems: string[] }> {
   const world = await loadWorld(dir);
   const touched = new Map<string, Entry>();
   const done: string[] = [];
@@ -635,13 +659,16 @@ function findChapter(chapters: StoryChapter[], ref: string | number): StoryChapt
   const sorted = sortChapters(chapters);
   const byFile = typeof ref === 'string' ? sorted.find((c) => c.file === ref.trim().replace(/\\/g, '/')) : undefined;
   if (byFile) return byFile;
-  if (typeof ref === 'number' || /^\d+$/.test(String(ref).trim())) return sorted[Number(ref) - 1];
+  // A title wins over a number: a chapter called "1984" is that chapter, not the 1984th.
   const want = normalizeName(String(ref));
-  return sorted.find((c) => normalizeName(c.title) === want || c.file === ref);
+  const byTitle = typeof ref === 'string' ? sorted.find((c) => normalizeName(c.title) === want) : undefined;
+  if (byTitle) return byTitle;
+  if (typeof ref === 'number' || /^\d+$/.test(String(ref).trim())) return sorted[Number(ref) - 1];
+  return undefined;
 }
 
 /** Writes one chapter (new, or replacing the one with that title or number) and reports what the story now proposes. */
-export async function writeChapter(dir: string, input: ChapterInput): Promise<Obj> {
+async function writeChapterNow(dir: string, input: ChapterInput): Promise<Obj> {
   const title = input.title.trim();
   if (!title) throw new Error('A chapter needs a title.');
   let world = await loadWorld(dir);
@@ -654,7 +681,19 @@ export async function writeChapter(dir: string, input: ChapterInput): Promise<Ob
     chapter = { ...old, title, body: input.text, ...(input.date !== undefined ? { date: input.date } : {}) };
     if (input.date === '') delete chapter.date;
   } else {
-    const order = input.number ?? (sorted.length ? Math.max(...sorted.map((c) => c.order)) + 1 : 1);
+    const last = sorted.length ? Math.max(...sorted.map((c) => c.order)) + 1 : 1;
+    const at = input.number !== undefined && Number.isInteger(input.number) && input.number >= 1 && input.number <= sorted.length ? input.number : undefined;
+    // A new chapter at reading position N takes the order of the chapter there; that one and those after it move up
+    // one (in their front matter, file names stay), so no two chapters share an order.
+    const order = at !== undefined ? sorted[at - 1]!.order : (input.number ?? last);
+    if (at !== undefined) {
+      let next = order + 1;
+      for (const c of sorted.slice(at - 1)) {
+        if (c.order >= next) break;
+        await saveChapter(dir, { ...c, order: next });
+        next += 1;
+      }
+    }
     chapter = { file: chapterPath(order, title, chapters.map((c) => c.file)), title, order, body: input.text, ...(input.date ? { date: input.date } : {}) };
   }
   for (const key of ['pov', 'status', 'summary'] as const) {
@@ -714,7 +753,7 @@ export interface ChapterEdit {
  * Changes part of a chapter: each edit's `find` must be in the text exactly once (as written, line breaks too), and
  * `replace` takes its place, so the rest stays word for word. Answers like write_chapter.
  */
-export async function editChapter(dir: string, ref: string | number, edits: ChapterEdit[]): Promise<Obj> {
+async function editChapterNow(dir: string, ref: string | number, edits: ChapterEdit[]): Promise<Obj> {
   const world = await loadWorld(dir);
   const sorted = sortChapters(world.story ?? []);
   const c = findChapter(sorted, ref);
@@ -722,7 +761,9 @@ export async function editChapter(dir: string, ref: string | number, edits: Chap
   if (!edits.length) throw new Error('Give at least one edit: {find, replace}.');
   let text = c.body;
   edits.forEach((e, i) => {
-    const n = e.find ? text.split(e.find).length - 1 : 0;
+    // Counted with overlaps: "aa" is in "aaa" twice, so the edit would be ambiguous.
+    let n = 0;
+    for (let at = e.find ? text.indexOf(e.find) : -1; at !== -1; at = text.indexOf(e.find, at + 1)) n++;
     if (n !== 1) {
       throw new Error(n === 0
         ? `Edit ${i + 1}: its find text is not in the chapter (as it is after the edits before it). Copy it exactly from read_story; nothing was changed.`
@@ -770,7 +811,7 @@ function proposalJson(p: Proposal): Obj {
 }
 
 /** What the story mentions that the world does not have yet. Accepts or ignores proposals by key ("all" accepts every one). */
-export async function storyProposals(dir: string, opts: { accept?: string[]; ignore?: string[] }): Promise<Obj> {
+async function storyProposalsNow(dir: string, opts: { accept?: string[]; ignore?: string[] }): Promise<Obj> {
   let world = await loadWorld(dir);
   let analysis = analyzeStory(world);
   const added: string[] = [];
@@ -855,7 +896,7 @@ export async function checkBook(dir: string, opts: { entry?: string; includeInfo
   };
 }
 
-export async function markIntended(dir: string, warningId: string, note: string): Promise<string> {
+async function markIntendedNow(dir: string, warningId: string, note: string): Promise<string> {
   const world = await loadWorld(dir);
   const w = check(world).find((x) => x.id === warningId);
   if (!w) throw new Error(`No open warning with id "${warningId}". Use check_book to see the ids.`);
@@ -956,7 +997,7 @@ function freePath(dir: string, rel: string): string {
  * or as the cover. With a look id the picture is that look's: it goes to images/<entry-id>/<look-id>/ and names the
  * look. The card shows the entry itself, so only a picture of the Default look becomes its card picture.
  */
-export async function attachPicture(dir: string, ref: string, view: string, data: Uint8Array, ext: string, provenance: { tool?: string; prompt?: string; sources?: string[] }, look?: string): Promise<{ file: string; entry?: string }> {
+async function attachPictureNow(dir: string, ref: string, view: string, data: Uint8Array, ext: string, provenance: { tool?: string; prompt?: string; sources?: string[] }, look?: string): Promise<{ file: string; entry?: string }> {
   const world = await loadWorld(dir);
   const prov = { ...(provenance.tool ? { tool: provenance.tool } : {}), ...(provenance.prompt ? { prompt: provenance.prompt } : {}), date: today(), ...(provenance.sources?.length ? { sources: provenance.sources } : {}) };
   if (normalizeName(ref) === 'cover') {
@@ -982,7 +1023,17 @@ export async function attachPicture(dir: string, ref: string, view: string, data
 const IMAGE_EXT: Record<string, string> = { '.png': 'png', '.jpg': 'jpg', '.jpeg': 'jpg', '.webp': 'webp', '.gif': 'gif' };
 
 /** Picture bytes from a local file, a web address or a data: URL. */
+/** A picture's bytes and type from a data: URL, an address or a file; the bytes decide the type, not the name. */
 export async function loadPictureSource(source: string, fetchFn: typeof fetch = fetch): Promise<{ data: Uint8Array; ext: string }> {
+  const got = await pictureBytes(source, fetchFn);
+  // The bytes decide: PNG, JPEG and WebP as for drawn pictures, and GIF ("GIF8"), which a book may hold too.
+  const d = got.data;
+  const kind = sniffImage(d)?.ext ?? (d[0] === 0x47 && d[1] === 0x49 && d[2] === 0x46 && d[3] === 0x38 ? 'gif' : undefined);
+  if (!kind) throw new Error('That is not a PNG, JPEG, WebP or GIF picture (its contents are something else).');
+  return { data: got.data, ext: kind };
+}
+
+async function pictureBytes(source: string, fetchFn: typeof fetch): Promise<{ data: Uint8Array; ext: string }> {
   const s = source.trim();
   const m = /^data:image\/(png|jpe?g|webp|gif);base64,(.+)$/is.exec(s);
   if (m) return { data: Uint8Array.from(Buffer.from(m[2]!, 'base64')), ext: m[1]!.toLowerCase().replace('jpeg', 'jpg') };
@@ -990,6 +1041,7 @@ export async function loadPictureSource(source: string, fetchFn: typeof fetch = 
     const res = await fetchFn(s, { signal: AbortSignal.timeout(120_000) });
     if (!res.ok) throw new Error(`Could not download the picture (${res.status}).`);
     const type = res.headers.get('content-type') ?? '';
+    if (Number(res.headers.get('content-length') ?? 0) > 30 * 1024 * 1024) throw new Error('The picture is larger than 30 MB.');
     const data = new Uint8Array(await res.arrayBuffer());
     if (data.length > 30 * 1024 * 1024) throw new Error('The picture is larger than 30 MB.');
     const ext = /png/.test(type) ? 'png' : /jpe?g/.test(type) ? 'jpg' : /webp/.test(type) ? 'webp' : /gif/.test(type) ? 'gif' : IMAGE_EXT[extname(new URL(s).pathname).toLowerCase()];
@@ -1016,14 +1068,15 @@ export interface MapInput { map: string; name?: string; picture?: string; place?
  * Adds a map or changes one (world.json "maps"): its name, its picture (copied to maps/<id>.<ext>) and the place it
  * shows. remove takes it out with its picture and every pin on it.
  */
-export async function saveMap(dir: string, input: MapInput, fetchFn: typeof fetch = fetch): Promise<Obj> {
+async function saveMapNow(dir: string, input: MapInput, fetchFn: typeof fetch = fetch): Promise<Obj> {
   const world = await loadWorld(dir);
   const raw = await readManifestRaw(dir);
   const maps = (Array.isArray(raw['maps']) ? raw['maps'] : []) as WorldMap[];
   const known = world.manifest.maps ?? [];
   const found = findMap(known, input.map);
   const list = (): string => (known.length ? ` Maps: ${known.map((m) => `"${m.name}"`).join(', ')}.` : '');
-  const unused = (file: string | undefined, rest: readonly WorldMap[]): boolean => !!file && file.startsWith('maps/') && !rest.some((m) => m.image === file);
+  // Only a picture right inside maps/ is ever removed: an image path such as "maps/../../x" from a hand-edited world.json is left alone.
+  const unused = (file: string | undefined, rest: readonly WorldMap[]): boolean => !!file && /^maps\/[^/\\]+$/.test(file) && !file.includes('..') && !rest.some((m) => m.image === file);
   if (input.remove) {
     if (!found) throw new Error(`There is no map "${input.map}" in ${world.manifest.name}.${list()}`);
     const rest = maps.filter((m) => m.id !== found.id);
@@ -1087,14 +1140,15 @@ export async function mapView(dir: string, ref?: string): Promise<{ info: Obj; i
 
 // ------------------------------------------------------------------------------------------------ export
 
-export interface ExportOptions { kind: 'story-book' | 'codex'; format: 'pdf' | 'docx' | 'epub'; output?: string; trim?: TrimSize; fontDir?: string; coverFontDir?: string }
+export interface ExportOptions { kind: 'story-book' | 'codex'; format: 'pdf' | 'docx' | 'epub'; output?: string; /** Where exports go when no output is given (default <book>/exports). */ exportsDir?: string; trim?: TrimSize; fontDir?: string; coverFontDir?: string }
 
 /** The Story Book or World Codex as a file, into <book>/exports/ unless another path is given. */
 export async function exportBook(dir: string, o: ExportOptions): Promise<Obj> {
   const world = await loadWorld(dir);
   if (o.kind === 'codex' && o.format !== 'pdf') throw new Error('The World Codex is made as a PDF; only the Story Book can also be a Word file or an e-book.');
   const name = `${world.manifest.id}-${o.kind === 'codex' ? 'codex' : 'book'}.${o.format}`;
-  let file = o.output?.trim() ? resolve(o.output.trim()) : join(dir, 'exports', name);
+  // The sample book that comes with the app is read-only: its exports go to the library's own exports folder.
+  let file = o.output?.trim() ? resolve(o.output.trim()) : join(o.exportsDir ?? join(dir, 'exports'), name);
   if (o.output?.trim() && !extname(file)) file = join(file, name);
   await mkdir(dirname(file), { recursive: true });
   const doc = o.kind === 'codex' ? worldCodex(world) : storyBook(world, o.trim ? { trim: o.trim } : {});
@@ -1151,7 +1205,7 @@ export async function chapterPictureBrief(dir: string, ref: string | number, aft
  * `at` is in, or before the first paragraph when `at` is 0. Returns the file, and the start of the paragraph the
  * picture now follows (none: it opens the chapter).
  */
-export async function placeChapterPicture(dir: string, chapterFile: string, at: number, data: Uint8Array, ext: string, caption = ''): Promise<{ file: string; after?: string }> {
+async function placeChapterPictureNow(dir: string, chapterFile: string, at: number, data: Uint8Array, ext: string, caption = ''): Promise<{ file: string; after?: string }> {
   const world = await loadWorld(dir);
   const chapter = world.story?.find((c) => c.file === chapterFile);
   if (!chapter) throw new Error(`The chapter ${chapterFile} is gone; nothing was changed.`);
@@ -1166,3 +1220,40 @@ export async function placeChapterPicture(dir: string, chapterFile: string, at: 
   const before = proseOnly(placed.body.slice(0, placed.caret - line.length)).trim().split(/\n\s*\n/).pop()?.replace(/\s+/g, ' ').trim() ?? '';
   return { file, ...(before ? { after: before.length > 80 ? `${before.slice(0, before.lastIndexOf(' ', 78))}…` : before } : {}) };
 }
+
+// ------------------------------------------------------------------------------------------------ one change at a time
+
+const held = new AsyncLocalStorage<ReadonlySet<string>>();
+const queues = new Map<string, Promise<unknown>>();
+
+/**
+ * Runs `fn` when no other change to the same book is running: every change reads the book, changes it and writes it
+ * back, so two at once (an AI calling tools in parallel) would lose one of them. A change that makes another change
+ * to the same book (edit_chapter writing the chapter) runs it straight away.
+ */
+export function withBook<T>(dir: string, fn: () => Promise<T>): Promise<T> {
+  const key = resolve(dir).toLowerCase();
+  const mine = held.getStore();
+  if (mine?.has(key)) return fn();
+  const run = (queues.get(key) ?? Promise.resolve()).then(() => held.run(new Set([...(mine ?? []), key]), fn));
+  const tail = run.then(() => undefined, () => undefined);
+  queues.set(key, tail);
+  void tail.then(() => { if (queues.get(key) === tail) queues.delete(key); });
+  return run;
+}
+
+function locked<A extends unknown[], R>(fn: (dir: string, ...args: A) => Promise<R>): (dir: string, ...args: A) => Promise<R> {
+  return (dir, ...args) => withBook(dir, () => fn(dir, ...args));
+}
+
+export const patchBook = locked(patchBookNow);
+export const saveEntries = locked(saveEntriesNow);
+export const deleteEntry = locked(deleteEntryNow);
+export const linkEntries = locked(linkEntriesNow);
+export const writeChapter = locked(writeChapterNow);
+export const editChapter = locked(editChapterNow);
+export const storyProposals = locked(storyProposalsNow);
+export const markIntended = locked(markIntendedNow);
+export const attachPicture = locked(attachPictureNow);
+export const saveMap = locked(saveMapNow);
+export const placeChapterPicture = locked(placeChapterPictureNow);

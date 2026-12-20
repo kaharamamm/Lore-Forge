@@ -45,3 +45,31 @@ for (const lang of ['en', 'tr'] as const) {
     }
   });
 }
+
+test("the user's own styles and starts are cleaned: broken parts are left out, each gets a name and an id of its own", async () => {
+  const { cleanOwnPresets, MAX_ITEMS } = await import('../src/shared/own-presets.ts');
+  const { ownTemplate } = await import('../src/renderer/templates.ts');
+  setLanguage('en', null);
+  const fantasy = bookTemplates().find((x) => x.id === 'fantasy')!;
+  const clean = cleanOwnPresets({
+    writing: [{ id: 'mine', name: ' Wry ', text: 'Short, wry sentences.' }, { id: 'mine', name: 'Again', text: 'Same id, gets a new one.' }, { name: 'No text', text: '  ' }, { name: '', text: 'No name' }, 'junk'],
+    picture: Array.from({ length: MAX_ITEMS + 5 }, (_, i) => ({ name: `P${i}`, text: `style ${i}` })),
+    starts: [
+      { name: 'Whole', calendar: fantasy.calendar, writingStyle: 'Epic', artStyle: 'Painterly', fields: { character: [{ key: 'level', name: 'Level', kind: 'number' }, { key: 'x', name: 'X', kind: 'choice' }, { key: 'y', name: 'Y', kind: 'colour' }] }, cover: { color: '#7a2e2e', icon: 'dragon-head' } },
+      { name: 'Broken', calendar: { eras: [{ id: 'A', name: 'A', start: 10, end: 1 }], defaultEra: 'A' }, cover: { color: 'red', icon: 'not-an-icon' } },
+    ],
+  });
+  assert.deepEqual(clean.writing.map((w) => [w.id, w.name]), [['mine', 'Wry'], ['own-writing-1', 'Again']]);
+  assert.equal(clean.picture.length, MAX_ITEMS);
+  const [whole, broken] = clean.starts;
+  assert.deepEqual(whole!.fields, { character: [{ key: 'level', name: 'Level', kind: 'number' }] }, 'a choice without choices and an unknown kind are dropped');
+  assert.deepEqual(whole!.cover, { color: '#7a2e2e', icon: 'dragon-head' });
+  assert.ok(whole!.calendar);
+  assert.deepEqual(broken, { id: 'own-start-2', name: 'Broken' }, 'a calendar that does not work and a broken cover are dropped');
+  assert.deepEqual(cleanOwnPresets(null), { writing: [], picture: [], starts: [] });
+  // New book shows a saved start with what it brings, and it loads like a ready one.
+  const tp = ownTemplate(whole!);
+  assert.equal(tp.own, true);
+  assert.equal(tp.about, 'Your start: its calendar, its writing style, its picture style, its own fields, its cover colour and emblem.');
+  assert.equal(ownTemplate(broken!).about, 'Your start, with nothing set.');
+});

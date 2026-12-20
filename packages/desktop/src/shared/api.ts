@@ -50,6 +50,25 @@ export interface CreateWorldOptions {
   template?: Pick<WorldManifest, 'writingStyle' | 'artStyle' | 'fields'> & { calendar?: Calendar };
 }
 
+/** A writing or picture style the user saved (World settings), shown after the ready ones. */
+export interface OwnStyle {
+  id: string;
+  name: string;
+  text: string;
+}
+/** A start the user saved from one of their books (World settings), offered by New book after the ready ones. */
+export interface OwnStart extends NonNullable<CreateWorldOptions['template']> {
+  id: string;
+  name: string;
+  cover?: { color: string; icon: string };
+}
+/** The user's own styles and starts, kept on this computer for every book. */
+export interface OwnPresets {
+  writing: OwnStyle[];
+  picture: OwnStyle[];
+  starts: OwnStart[];
+}
+
 /** A picture service for AI-made pictures (Connect AI). */
 export type PictureProvider = 'openai' | 'gemini' | 'xai' | 'codex';
 /** An AI app Lore-Forge can add its MCP server to. */
@@ -75,6 +94,14 @@ export interface AiPictures {
   /** `noKey`: the service takes no API key (ChatGPT through the Codex app); `keyPage` then says how to get that app. */
   providers: { id: PictureProvider; label: string; keyPage: string; noKey?: boolean }[];
 }
+/** The texts About shows; each is null when the file is missing (a build without them). */
+export interface AboutTexts {
+  licence: string | null;
+  notice: string | null;
+  notices: string | null;
+  parts: number | null;
+}
+
 export interface AiState {
   clients: AiClient[];
   pictures: AiPictures;
@@ -88,6 +115,26 @@ export type PictureCheck = { ok: true; model: string; models: string[] } | { ok:
 /** What the preload script exposes to the renderer as window.lore. */
 /** Ask AI: the AI command-line tools the app can run inside a book, on the user's own plan. */
 export type AskAgentId = 'claude-code' | 'codex';
+
+/** A model an AI app offers (as it reports it itself), with the effort levels it takes. */
+export interface AskModel {
+  id: string;
+  label: string;
+  description?: string;
+  /** Effort (reasoning) levels, lowest first; empty when it has none to choose. */
+  efforts: string[];
+  /** The effort it uses when none is chosen. */
+  defaultEffort?: string;
+  /** The app's own default. */
+  isDefault?: boolean;
+}
+
+/** An AI app's models and the model and effort chosen for Ask AI (none: the app's own default). */
+export interface AskModels {
+  models: AskModel[];
+  model?: string;
+  effort?: string;
+}
 
 export interface AskAgent {
   id: AskAgentId;
@@ -347,8 +394,17 @@ export interface LoreApi {
   /** Delete a saved picture service key. */
   aiForgetKey(provider: PictureProvider): Promise<AiPictures>;
   copyText(text: string): Promise<void>;
+  /** About: Lore-Forge's licence and notice, and the open-source parts' licences with how many parts they list (null when not built). */
+  aboutTexts(): Promise<AboutTexts>;
   /** Ask AI: Claude Code and Codex, whether each is installed and signed in (checked again with `refresh`). */
   askAgents(refresh?: boolean): Promise<AskAgent[]>;
+  /** The models an AI app offers now (asked from the app itself) and the choice for Ask AI. */
+  askModels(agent: AskAgentId, refresh?: boolean): Promise<AskModels>;
+  askSetModel(agent: AskAgentId, model: string | null, effort: string | null): Promise<AskModels>;
+  /** The user's own writing and picture styles and book starts. */
+  ownPresets(): Promise<OwnPresets>;
+  /** Save them all (cleaned on the way: broken items are left out); returns what was saved. */
+  saveOwnPresets(next: OwnPresets): Promise<OwnPresets>;
   /** A book's Ask AI conversation (empty when there is none). */
   askChat(dir: string): Promise<AskChat>;
   /** Send a message: the AI starts working on the book. Rejects when one already is. */

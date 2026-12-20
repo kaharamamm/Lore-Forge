@@ -81,13 +81,14 @@ function frontPage(b: Extract<Block, { kind: 'front' }>, pageH: number): Paragra
   const [first = '', ...rest] = b.lines.filter((l) => l !== '');
   switch (b.role) {
     case 'title': {
-      // Title, subtitle, author, publisher (empty when unset), sized as on the PDF title page.
+      // Title, subtitle, author, publisher (empty when unset), sized as on the PDF title page. The gaps leave room for a
+      // two-line title on the smallest trim (5.5 x 8.5), so the publisher never spills onto a page of its own.
       const [title = '', subtitle = '', author = '', publisher = ''] = b.lines;
       return [
-        centered(title, { size: Math.round(Math.max(26, K.look.chapterSize * 1.35) * 2), bold: true, before: tw(pageH * 0.2), color: K.accent, after: 240 }),
-        ...(subtitle ? [centered(subtitle, { size: 26, italics: true, after: tw(pageH * 0.18) })] : []),
+        centered(title, { size: Math.round(Math.max(26, K.look.chapterSize * 1.35) * 2), bold: true, before: tw(pageH * 0.15), color: K.accent, after: 240 }),
+        ...(subtitle ? [centered(subtitle, { size: 26, italics: true, after: tw(pageH * 0.12) })] : []),
         ...(author ? [centered(author, { size: Math.round(26 * K.look.authorScale) })] : []),
-        ...(publisher ? [centered(publisher, { size: 20, color: MUTED, before: tw(pageH * 0.25) })] : []),
+        ...(publisher ? [centered(publisher, { size: 20, color: MUTED, before: tw(pageH * 0.16) })] : []),
       ];
     }
     case 'copyright':
@@ -155,7 +156,7 @@ function sections(doc: Doc, worldDir: string, pageH: number, textW: number): Sec
         children: [
           // The chapter's date at the top right of the opening page, as in the PDF.
           ...(b.stamp ? [new Paragraph({ alignment: AlignmentType.RIGHT, keepNext: true, spacing: { before: 0, after: 0 }, children: [new TextRun({ text: b.stamp, size: 17, italics: true, color: MUTED })] })] : []),
-          ...(label ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: tw(b.stamp ? OPENER_SINK - 8 : OPENER_SINK), after: 120 }, keepNext: true, children: [new TextRun({ text: label.toUpperCase(), size: 19, characterSpacing: 40, color: MUTED })] })] : []),
+          ...(label ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: tw(b.stamp ? OPENER_SINK - 8 : OPENER_SINK), after: 120 }, keepNext: true, children: [new TextRun({ text: label.toLocaleUpperCase(doc.lang ?? 'en'), size: 19, characterSpacing: 40, color: MUTED })] })] : []),
           new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: label ? 0 : tw(OPENER_SINK), after: 600 }, children: [new TextRun({ text: title })] }),
         ],
       });
@@ -197,6 +198,10 @@ function sections(doc: Doc, worldDir: string, pageH: number, textW: number): Sec
       }
       case 'image':
         push(...image(b, worldDir, textW, pageH * 0.42));
+        afterPara = false;
+        break;
+      case 'break':
+        push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 200 }, children: [new TextRun({ text: '*\u2003*\u2003*' })] }));
         afterPara = false;
         break;
       case 'list':
@@ -273,7 +278,7 @@ function coverPage(doc: Doc, worldDir: string, w: number, h: number, png: Uint8A
   const text = (t: string, size: number, o: { before?: number; italics?: boolean; bold?: boolean; color?: string } = {}) =>
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: o.before ?? 0, after: 160 }, children: [new TextRun({ text: t, size, bold: o.bold, italics: o.italics, color: o.color ?? color, font: K.headFont })] });
   const k = w / 240;
-  out.push(text(art?.titleStyle === 'display' ? c.title.toUpperCase() : c.title, Math.round(Math.min(30, 13 * k) * K.look.coverTitleScale * 2), { before: tw(h * 0.45), bold: true }));
+  out.push(text(art?.titleStyle === 'display' ? c.title.toLocaleUpperCase(doc.lang ?? 'en') : c.title, Math.round(Math.min(30, 13 * k) * K.look.coverTitleScale * 2), { before: tw(h * 0.45), bold: true }));
   out.push(text(c.subtitle, Math.round(Math.min(16, 7 * k) * 2), { italics: true }));
   for (const l of c.lines) out.push(text(l.replace(/\*\*/g, ''), Math.round(Math.min(13, 5.6 * k) * K.look.authorScale * 2)));
   return out;
@@ -291,7 +296,7 @@ export async function renderDocx(doc: Doc, worldDir: string, options: DocxOption
   };
   const empty = { default: new Header({ children: [] }), first: new Header({ children: [] }), even: new Header({ children: [] }) };
   const emptyFoot = { default: new Footer({ children: [] }), first: new Footer({ children: [] }), even: new Footer({ children: [] }) };
-  const head = (text: string) => new Header({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: text.toUpperCase(), size: 15, characterSpacing: 30, color: MUTED })] })] });
+  const head = (text: string) => new Header({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: text.toLocaleUpperCase(doc.lang ?? 'en'), size: 15, characterSpacing: 30, color: MUTED })] })] });
   const folio = () => new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT], size: 18 })] })] });
   // Every section starts a new page; only a book for a printer starts them on right-hand (odd) pages.
   const opens = doc.print?.rightHand ? SectionType.ODD_PAGE : SectionType.NEXT_PAGE;
@@ -312,13 +317,16 @@ export async function renderDocx(doc: Doc, worldDir: string, options: DocxOption
   });
   const file = new Document({
     title: doc.title,
-    creator: 'Lore-Forge',
+    // The author's name, else the app: Word shows it as the file's author.
+    creator: doc.author ?? 'Lore-Forge',
+    lastModifiedBy: doc.author ?? 'Lore-Forge',
     evenAndOddHeaderAndFooters: true,
     features: { updateFields: true },
     hyphenation: { autoHyphenation: true },
     styles: {
       default: {
-        document: { run: { font: K.font, size: K.body, color: K.ink }, paragraph: { spacing: { line: K.line, lineRule: LineRuleType.AUTO, after: 0 } } },
+        // The text's language, so Word hyphenates and spell-checks it as Turkish or English.
+        document: { run: { font: K.font, size: K.body, color: K.ink, language: { value: (doc.lang ?? 'en').startsWith('tr') ? 'tr-TR' : 'en-US' } }, paragraph: { spacing: { line: K.line, lineRule: LineRuleType.AUTO, after: 0 } } },
         heading1: { run: { font: K.headFont, size: Math.round(K.look.chapterSize * 2), color: K.accent }, paragraph: { spacing: { after: 600 } } },
         heading2: { run: { font: K.headFont, size: Math.round(Math.max(K.look.bodySize + 1.5, (K.look.chapterSize * 13) / 19) * 2), bold: true, color: K.accent }, paragraph: { spacing: { before: 360, after: 120 } } },
         heading3: { run: { font: K.font, size: K.body + 1, bold: true }, paragraph: { spacing: { before: 240, after: 80 } } },

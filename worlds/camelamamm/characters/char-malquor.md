@@ -47,7 +47,7 @@ images:
       tool: Grok Bot image generation
       prompt: Painterly fantasy concept art of Malquor, from its visual description
       date: "2026-11-05"
-      rights: Made for the Lore-Forge sample world; MIT like the rest of the repo
+      rights: Made for the Lore-Forge sample world; under the same licence as the rest of the repository
 ---
 
 Malquor counts things. He counted the buckets drawn from the [[place-singing-well|Singing Well]] for twenty years, and one day he decided that every bucket should cost a coin, and that the coins should be his.

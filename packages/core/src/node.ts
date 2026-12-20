@@ -6,7 +6,7 @@ import { INTENDED_FILE, MANIFEST_FILE, parseWorld, serializeEntry, serializeInte
 import { SCHEMA_VERSION, TYPE_FOLDERS, type Calendar, type Entry, type IntendedMark, type StoryChapter, type StoryIgnore, type World, type WorldManifest, type WorldCoverSettings } from './types.ts';
 import { calendarProblems } from './calendar.ts';
 import { parseCustomFields } from './fields.ts';
-import { serializeChapter, serializeStoryIgnored, STORY_FOLDER, STORY_IGNORED_FILE } from './story.ts';
+import { serializeChapter, serializeStoryIgnored, slugify, STORY_FOLDER, STORY_IGNORED_FILE } from './story.ts';
 import { coverSeed } from './cover.ts';
 import { msg } from './i18n.ts';
 
@@ -97,8 +97,9 @@ export async function createWorld(dir: string, name: string, opts: NewWorldOptio
 }
 
 /** Folder-safe slug for a world name; also the new world's id. */
+/** A world's folder name and id: "Şahin Kalesi" -> "sahin-kalesi" (letters with marks keep their base letter). */
 export function worldSlug(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'world';
+  return slugify(name, 'world');
 }
 
 /** First free folder in `parent` for `name`: slug, slug-2, slug-3, ... */

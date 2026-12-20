@@ -7,7 +7,7 @@ import type { ComponentChildren } from 'preact';
 import { memo } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { World } from '@lore-forge/core';
-import type { AskAbout, AskAgent, AskAgentId, AskChat, AskItem, AskNote } from '../../shared/api.ts';
+import type { AskAbout, AskAgent, AskAgentId, AskChat, AskItem, AskModels, AskNote } from '../../shared/api.ts';
 import { inline, type Inline } from '../../shared/changelog.ts';
 import { localeOf } from '../../shared/i18n.ts';
 import { mdBlocks } from '../../shared/markdown.ts';
@@ -16,8 +16,51 @@ import { worldIndex } from '../hooks.ts';
 import { language, t, tj } from '../i18n.tsx';
 import { ConfirmDialog } from './confirm.tsx';
 import { Icon } from './icon.tsx';
+import { Select } from './select.tsx';
 
 const AGENT_KEY = 'lore:ask-agent';
+
+/** Effort levels by the names the tools use; any other shows as the tool wrote it. */
+const EFFORTS: Record<string, string> = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max', minimal: 'Minimal', none: 'None' };
+const effortLabel = (e: string): string => (EFFORTS[e] ? t(EFFORTS[e]) : e);
+
+/**
+ * Model and effort for the chosen AI app, from the list the app itself gives (so a new model shows up without an
+ * update of Lore-Forge). Nothing chosen: the app's own default.
+ */
+function ModelPicker({ agent, refresh }: { agent: AskAgentId; refresh: number }) {
+  const [state, setState] = useState<AskModels | null>(null);
+  const [problem, setProblem] = useState('');
+  useEffect(() => {
+    let live = true;
+    setState(null);
+    void window.lore.askModels(agent, refresh > 0).then((s) => live && setState(s), () => live && setState({ models: [] }));
+    return () => { live = false; };
+  }, [agent, refresh]);
+  if (!state || !state.models.length) return null;
+  const fallback = state.models.find((m) => m.isDefault) ?? state.models[0]!;
+  const model = state.models.find((m) => m.id === state.model) ?? fallback;
+  const set = async (m: string | null, e: string | null) => {
+    setProblem('');
+    try {
+      setState(await window.lore.askSetModel(agent, m, e));
+    } catch (err) {
+      setProblem(message(err));
+    }
+  };
+  return (
+    <div class="ask-model">
+      <Select class="ask-model-pick" value={model.id} aria-label={t('Model')} options={state.models.map((m) => ({ value: m.id, label: m.id === 'default' ? t('Default model') : m.label }))}
+        onChange={(v) => void set(v, state.effort ?? null)} />
+      {model.efforts.length > 0 && (
+        <Select class="ask-effort-pick" value={state.effort && model.efforts.includes(state.effort) ? state.effort : ''} aria-label={t('Effort')}
+          options={[{ value: '', label: model.defaultEffort ? t('Effort: default ({effort})', { effort: effortLabel(model.defaultEffort) }) : t('Effort: default') }, ...model.efforts.map((e) => ({ value: e, label: t('Effort: {effort}', { effort: effortLabel(e) }) }))]}
+          onChange={(v) => void set(model.isDefault ? null : model.id, v || null)} />
+      )}
+      {problem && <p class="error-line" role="alert">{problem}</p>}
+    </div>
+  );
+}
 const NAMES: Record<AskAgentId, string> = { 'claude-code': 'Claude Code', codex: 'Codex' };
 const message = (e: unknown): string => ((e as Error)?.message ?? String(e)).replace(/^Error invoking remote method '\w+': (Error: )?/, '');
 /** The same folder, however it is written (case and slashes on Windows). */
@@ -305,6 +348,8 @@ export function AskAiPanel({ dir, world, shown, focusKey, onOpen, onOpenChapter,
   const [chat, setChat] = useState<AskChat | null>(null);
   const [agents, setAgents] = useState<AskAgent[] | null>(null);
   const [agent, setAgent] = useState<AskAgentId | null>(storedAgent);
+  /** Raised by Check again: the model lists are asked for afresh. */
+  const [modelsAsked, setModelsAsked] = useState(0);
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -340,6 +385,7 @@ export function AskAiPanel({ dir, world, shown, focusKey, onOpen, onOpenChapter,
 
   const look = async (refresh: boolean): Promise<void> => {
     setChecking(true);
+    if (refresh) setModelsAsked((n) => n + 1);
     try {
       const list = await window.lore.askAgents(refresh);
       setAgents(list);
@@ -443,7 +489,7 @@ export function AskAiPanel({ dir, world, shown, focusKey, onOpen, onOpenChapter,
     <section class="ask" aria-label={t('Ask AI')}>
       <div class="ask-head">
         <div class="segmented ask-agents" role="radiogroup" aria-label={t('AI to ask')}>
-          {(agents ?? [{ id: 'claude-code', name: NAMES['claude-code'], installed: false, signedIn: null }, { id: 'codex', name: NAMES.codex, installed: false, signedIn: null }] as AskAgent[]).map((a) => (
+          {(agents?.filter((a) => a.installed) ?? [{ id: 'claude-code', name: NAMES['claude-code'], installed: false, signedIn: null }, { id: 'codex', name: NAMES.codex, installed: false, signedIn: null }] as AskAgent[]).map((a) => (
             <button key={a.id} type="button" role="radio" aria-checked={agent === a.id} disabled={!a.installed || running} onClick={() => choose(a.id)}
               title={!agents ? t('Looking for it…') : !a.installed ? t('Not installed on this computer') : a.name}>
               <span class={`ask-dot is-${agents ? stateOf(a) : 'missing'}`} aria-hidden="true" />{a.name}
@@ -458,6 +504,7 @@ export function AskAiPanel({ dir, world, shown, focusKey, onOpen, onOpenChapter,
         </button>
       </div>
       {current && current.installed && <Status agent={current} />}
+      {usable && <ModelPicker agent={current!.id} refresh={modelsAsked} />}
       {chat?.readOnly && <p class="ask-readonly"><Icon name="info" /> {t('This is the read-only sample book. The AI can read it and answer questions; to let it change things, duplicate the book in the Library and open the copy.')}</p>}
 
       <div class="ask-log" ref={log} onScroll={(e) => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }} aria-live="polite">

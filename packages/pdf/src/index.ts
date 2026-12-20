@@ -4,10 +4,11 @@ import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import PDFDocument from 'pdfkit';
 import en from 'hyphen/en-us/index.js';
+import tr from 'hyphen/tr/index.js';
 import { bundledFontPath, coverFont } from './fonts.ts';
 import { readPicture } from './gif.ts';
 import { english, type Translate } from './words.ts';
-import { bundledFont, COVER_EMBLEM, DEFAULT_LOOK, ICON_SIZE, ICONS, inlineRuns, placeOnCover, splitAlpha, toMarkdown, trimFor, type Block, type BookLook, type CoverArt, type Doc, type IconName, type MapMark, type Trim } from '@lore-forge/core';
+import { bundledFont, COVER_EMBLEM, DEFAULT_LOOK, ICON_SIZE, ICONS, inlineRuns, placeOnCover, splitAlpha, textLanguage, toMarkdown, trimFor, type Block, type BookLook, type CoverArt, type Doc, type IconName, type MapMark, type Trim } from '@lore-forge/core';
 
 type Pdf = PDFKit.PDFDocument;
 type Heading = Extract<Block, { kind: 'heading' }>;
@@ -72,10 +73,13 @@ const THEMES: Record<Doc['kind'] | 'print', Theme> = {
   print: { family: 'serif', size: 10.5, gap: 3, margin: 54, accent: '#3d2a14', heading: { 1: 19, 2: 13, 3: 11 }, justify: true },
 };
 
-/** Soft hyphens at the break points of long words, so justified lines can hyphenate (English patterns). */
-export function hyphenate(text: string): string {
-  return en.hyphenateSync(text, { minWordLength: 7 });
+/** Soft hyphens at the break points of long words, so justified lines can hyphenate: Turkish or English patterns. */
+export function hyphenate(text: string, lang = 'en'): string {
+  return (lang.startsWith('tr') ? tr : en).hyphenateSync(text, { minWordLength: 7 });
 }
+
+/** Capitals the language's way: Turkish "i" becomes "İ", not "I". */
+const upper = (text: string, lang: string | undefined): string => text.toLocaleUpperCase(lang ?? 'en');
 
 /** What a printed page carries besides its text. */
 type PageRole = 'front' | 'blank' | 'toc' | 'opener' | 'body';
@@ -146,8 +150,8 @@ class Layout {
       margins: tr ? { top: tr.top, bottom: tr.bottom, left: tr.inside, right: tr.outside } : { top: this.t.margin, bottom: this.t.margin, left: this.t.margin, right: this.t.margin },
       autoFirstPage: false,
       bufferPages: true,
-      info: { Title: doc.title, Creator: 'Lore-Forge', Producer: 'Lore-Forge (pdfkit)' },
-      lang: 'en',
+      info: { Title: doc.title, ...(doc.author ? { Author: doc.author } : {}), Creator: 'Lore-Forge', Producer: 'Lore-Forge (pdfkit)' },
+      lang: doc.lang ?? 'en',
       displayTitle: true,
     } as PDFKit.PDFDocumentOptions);
     for (const [name, file] of Object.entries(FONT_FILES)) this.pdf.registerFont(name, join(opts.fontDir, file));
@@ -307,7 +311,7 @@ class Layout {
     }
     this.pdf.y = this.top + OPENER_SINK;
     if (label) {
-      this.font('r').fontSize(9.5).fillColor(MUTED).text(label.toUpperCase(), this.left, this.pdf.y, { width: this.width, align: 'center', characterSpacing: 2.2 });
+      this.font('r').fontSize(9.5).fillColor(MUTED).text(upper(label, this.doc.lang), this.left, this.pdf.y, { width: this.width, align: 'center', characterSpacing: 2.2 });
       this.pdf.y += 8;
     }
     this.headFont().fontSize(this.t.heading[1]).fillColor(this.t.accent);
@@ -414,16 +418,24 @@ class Layout {
    * line runs beside it; "dropped" sinks it two lines, its top level with the first line's capitals. The lines beside
    * the letter are fitted by hand (pdfkit cannot flow text around a shape); the rest continues as normal text.
    */
+  /**
+   * The language a paragraph is hyphenated in: its own, so a book that mixes English and Turkish breaks each the right
+   * way; a short one (too few letters to tell) takes the book's.
+   */
+  private langOf(text: string): string | undefined {
+    return text.length < 80 ? this.doc.lang : textLanguage(text);
+  }
+
   private dropCap(text: string): void {
     const mode = this.look?.dropCap ?? 'raised';
-    if (mode === 'none') return this.bookPara(hyphenate(text), 0);
+    if (mode === 'none') return this.bookPara(hyphenate(text, this.langOf(text)), 0);
     const clean = text.replace(/\u00ad/g, '');
     const runs = inlineRuns(clean.replace(/\n/g, ' '));
     const lead = /^([“"‘']*)(\p{L})/u.exec(runs[0]?.text ?? '');
     if (!lead) return this.bookPara(text, 0);
-    const cap = lead[2]!;
+    // An opening quote is set with the initial, as an opening quote ("“H"), never inside the word after it.
+    const cap = lead[1]!.replace(/"/g, '“').replace(/'/g, '‘') + lead[2]!;
     runs[0] = { ...runs[0]!, text: runs[0]!.text.slice(lead[0].length) };
-    if (lead[1]) runs[0].text = lead[1] + runs[0].text;
     const S = this.t.size;
     this.font('r').fontSize(S);
     const line = this.pdf.heightOfString('X', { width: this.width, lineGap: this.t.gap });
@@ -469,10 +481,10 @@ class Layout {
     this.pdf.x = this.left;
     this.pdf.y = firstTop + rows * line;
     const rest = words.slice(i).map((wd) => (wd.bold ? `**${wd.text.trim()}** ` : wd.italic ? `*${wd.text.trim()}* ` : wd.text)).join('').trim();
-    if (rest) this.bookPara(hyphenate(rest), 0);
+    if (rest) this.bookPara(hyphenate(rest, this.langOf(rest)), 0);
   }
 
-  /** A game-icons.net icon as vector paths, `size` points square, top-left at (x, y). */
+  /** One of the app's icons as vector paths, `size` points square, top-left at (x, y). */
   private icon(name: IconName, x: number, y: number, size: number, color: string): void {
     this.pdf.save().translate(x, y).scale(size / ICON_SIZE);
     for (const d of ICONS[name]) this.pdf.path(d).fill(color);
@@ -497,14 +509,16 @@ class Layout {
     for (const { key, h } of this.tocEntries) {
       const indent = (h.level - 1) * 16;
       const size = h.level === 1 ? this.t.size + 1 : this.t.size;
-      this.room(size * 2);
-      if (h.level === 1) this.pdf.y += 4;
-      const y = this.pdf.y;
-      const n = this.numbers?.get(key);
       this.font(h.level === 1 ? 'b' : 'r').fontSize(size).fillColor(this.ink);
       // Print books even out an entry that wraps, so a chapter title does not leave one word on its own line.
       const room = this.width - indent - 44;
       const width = this.trim ? this.balanced(h.text, 0, room, { lineGap: 1.5 }).width : room;
+      // The whole entry stays on one page with its number, however many lines a long title takes.
+      this.room(Math.max(size * 2, this.pdf.heightOfString(h.text, { width, lineGap: 1.5 }) + 4));
+      if (h.level === 1) this.pdf.y += 4;
+      const y = this.pdf.y;
+      const n = this.numbers?.get(key);
+      this.font(h.level === 1 ? 'b' : 'r').fontSize(size).fillColor(this.ink);
       this.pdf.text(h.text, this.left + indent, y, { width, lineGap: 1.5, ...(this.numbers ? { goTo: key } : {}) });
       const after = this.pdf.y;
       this.pdf.text(n === undefined ? '' : String(n), this.left + this.width - 40, y, { width: 40, align: 'right', lineBreak: false });
@@ -527,6 +541,14 @@ class Layout {
       this.pdf.y = (this.pages === page ? Math.max(labelEnd, this.pdf.y) : this.pdf.y) + 2;
     }
     this.pdf.y += 4;
+  }
+
+  /** A scene break: three spaced marks in the middle of the text, with a line of space above and below. */
+  private sceneBreak(): void {
+    this.room(this.t.size * 4);
+    this.pdf.y += this.t.size * 0.6;
+    this.font('r').fontSize(this.t.size).fillColor(this.ink).text('*\u2003*\u2003*', this.left, this.pdf.y, { width: this.width, align: 'center' });
+    this.pdf.y += this.t.size * 0.8;
   }
 
   private list(items: string[]): void {
@@ -651,7 +673,7 @@ class Layout {
         if (this.trim && !b.style) {
           const indent = this.afterPara ? this.t.size * 1.4 : 0;
           if (b.dropCap) this.dropCap(b.text);
-          else this.bookPara(hyphenate(b.text), indent);
+          else this.bookPara(hyphenate(b.text, this.langOf(b.text)), indent);
           this.afterPara = true;
           return;
         }
@@ -663,6 +685,7 @@ class Layout {
         return;
       case 'facts': this.afterPara = false; return this.facts(b.rows);
       case 'list': this.afterPara = false; return this.list(b.items);
+      case 'break': this.afterPara = false; return this.sceneBreak();
       case 'image': this.afterPara = false; return this.image(b);
       case 'prompt': return this.prompt(b);
       case 'box': return this.box(b);
@@ -724,7 +747,7 @@ class Layout {
     const [ink, inkA] = fill(art.titleColor);
     const pad = 28 * k;
     const font = art.titleStyle === 'serif' ? 'serif-i' : art.titleStyle === 'sans' ? 'sans-b' : 'serif-b';
-    const title = art.titleStyle === 'display' ? c.title.toUpperCase() : c.title;
+    const title = art.titleStyle === 'display' ? upper(c.title, this.doc.lang) : c.title;
     if (art.showTitle) {
       const o = { align: 'center' as const, characterSpacing: art.titleStyle === 'display' ? 1.5 : 0 };
       pdf.font(this.opts.titleFont ?? font).fontSize(Math.min(30, 13 * k) * (this.look?.coverTitleScale ?? 1)).fillOpacity(inkA).fillColor(ink);
@@ -776,7 +799,7 @@ class Layout {
       const margins = this.pdf.page.margins;
       const bottom = margins.bottom;
       margins.bottom = 0;
-      const head = (n % 2 === 0 ? this.doc.title : this.chapters[n] ?? '').toUpperCase();
+      const head = upper(n % 2 === 0 ? this.doc.title : this.chapters[n] ?? '', this.doc.lang);
       this.font('r').fontSize(7.5).fillColor(MUTED).text(head, this.left, tr.top - 26, { width: this.width, align: 'center', characterSpacing: 1.4, lineBreak: false, height: 12, ellipsis: true });
       this.font('r').fontSize(9).fillColor(INK).text(String(n - this.bodyStart + 1), this.left, this.pdf.page.height - tr.bottom + 22, { width: this.width, align: 'center', lineBreak: false });
       margins.bottom = bottom;
@@ -848,8 +871,8 @@ export function printable(text: string, has: HasGlyph): string {
   let out = '';
   for (const ch of text) {
     const c = ch.codePointAt(0)!;
-    if (c === 0x200d || (c >= 0xfe00 && c <= 0xfe0f) || c === 0x20e3 || (c >= 0x1f3fb && c <= 0x1f3ff)) continue;
-    if (c < 0x80 || ch === '\n' || has(c)) out += ch;
+    if ((c < 0x20 && ch !== '\n' && ch !== '\t') || c === 0x200d || (c >= 0xfe00 && c <= 0xfe0f) || c === 0x20e3 || (c >= 0x1f3fb && c <= 0x1f3ff)) continue;
+    if ((c >= 0x20 && c < 0x80) || ch === '\n' || ch === '\t' || has(c)) out += ch;
   }
   return out === text ? text : out.replace(/[ \t]{2,}/g, ' ').replace(/^ | $/gm, '');
 }
@@ -861,6 +884,7 @@ function printableDoc(doc: Doc, has: HasGlyph): Doc {
       case 'heading': case 'para': return { ...b, text: t(b.text) };
       case 'facts': return { ...b, rows: b.rows.map(([k, v]) => [t(k), t(v)]) };
       case 'list': return { ...b, items: b.items.map(t) };
+      case 'break': return b;
       case 'image': return { ...b, caption: t(b.caption), details: b.details.map(t) };
       case 'prompt': return { ...b, label: t(b.label), text: t(b.text) };
       case 'box': return { ...b, title: t(b.title), blocks: b.blocks.map(block) };
@@ -881,6 +905,7 @@ function docChars(doc: Doc): Set<string> {
       case 'para': add(b.text); break;
       case 'facts': b.rows.forEach(([k, v]) => { add(k); add(v); }); break;
       case 'list': b.items.forEach(add); break;
+      case 'break': break;
       case 'image': add(b.caption); b.details.forEach(add); break;
       case 'prompt': add(b.label); add(b.text); break;
       case 'box': add(b.title); b.blocks.forEach(block); break;
@@ -921,7 +946,10 @@ function resolveBookFonts(doc: Doc, look: BookLook, fontDir: string, dir: string
 /** Renders a World Codex or Story Book Doc to PDF bytes. */
 export async function renderPdf(source: Doc, options: PdfOptions): Promise<PdfResult> {
   const fontDir = options.fontDir ?? defaultFontDir();
-  const doc = printableDoc(source, glyphCheck(join(fontDir, FONT_FILES.sans)));
+  // The book is set in Serif, the codex in Sans (and headings may be either): keep only what both can draw.
+  const sans = glyphCheck(join(fontDir, FONT_FILES.sans));
+  const serif = glyphCheck(join(fontDir, FONT_FILES.serif));
+  const doc = printableDoc(source, (c) => sans(c) && serif(c));
   const notes: string[] = [];
   const say = options.t ?? english;
   const art = doc.cover.art;
@@ -929,7 +957,7 @@ export async function renderPdf(source: Doc, options: PdfOptions): Promise<PdfRe
   if (art?.font && art.showTitle) {
     const found = await coverFont(art.font, art.titleStyle !== 'serif', options.coverFontDir);
     if (found.note) notes.push(say(found.note, { font: art.font.trim() }));
-    const title = art.titleStyle === 'display' ? doc.cover.title.toUpperCase() : doc.cover.title;
+    const title = art.titleStyle === 'display' ? upper(doc.cover.title, doc.lang) : doc.cover.title;
     const has = found.file ? glyphCheck(found.file) : undefined;
     if (has && [...title].some((ch) => ch.trim() && !has(ch.codePointAt(0)!))) notes.push(say('The cover font “{font}” has no letters for some of the title, so the PDF cover title uses DejaVu.', { font: art.font }));
     else if (found.file) titleFont = found.file;

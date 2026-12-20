@@ -4,10 +4,15 @@
   "private": true,
   "description": "Local-first desktop app for writing game worlds, lore and characters, with a consistency checker.",
   "license": "SEE LICENSE IN LICENSE",
-  "author": "Ahmet Kadir Zengin",
+  "author": "Ahmet Kadir Zengin (MCVC Games)",
   "homepage": "https://github.com/kaharamamm/Lore-Forge",
-  "repository": { "type": "git", "url": "git+https://github.com/kaharamamm/Lore-Forge.git" },
-  "bugs": { "url": "https://github.com/kaharamamm/Lore-Forge/issues" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kaharamamm/Lore-Forge.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kaharamamm/Lore-Forge/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -30,7 +35,6 @@
     "dist:mac": "npm run build && npm run dist:mac -w @lore-forge/desktop"
   },
   "devDependencies": {
-    "@iconify-json/game-icons": "^1.2.4",
     "@types/node": "^24.19.2",
     "@types/pdfkit": "^0.17.7",
     "ajv": "^8.20.0",

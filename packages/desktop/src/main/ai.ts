@@ -1,6 +1,6 @@
 /**
- * Connect AI (library → Connect AI): adds the Lore-Forge MCP server to AI apps (Claude Desktop, Claude Code, Codex,
- * Cursor; any other app through a copied snippet) and keeps the picture service settings (service, key, model).
+ * Connect AI (library → Connect AI): adds the Lore-Forge MCP server to the AI apps found on this computer (Claude
+ * Desktop, Claude Code, Codex; any other app through a copied snippet) and keeps the picture service settings.
  * API keys stay in the main process; the window only ever sees their last four characters.
  */
 import { app, clipboard, ipcMain } from 'electron';
@@ -109,7 +109,8 @@ export function registerAi(defaultWorldsDir: () => string, codex: (refresh: bool
     const { launch, unavailable } = mcpLaunch(defaultWorldsDir());
     const claude = await findClaude();
     return {
-      clients: clientDefs().map((d) => clientState(d, launch, claude)),
+      // Only the apps on this computer (and any still holding a Lore-Forge entry, so it can be removed).
+      clients: clientDefs().map((d) => clientState(d, launch, claude)).filter((c) => c.installed || c.connected !== 'no'),
       pictures: picturesState(),
       setup: launch ? serversJson(launch) : null,
       ...(unavailable ? { unavailable } : {}),

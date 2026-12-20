@@ -1,6 +1,6 @@
 /**
  * The Lore-Forge MCP server: tools an assistant uses to write a whole world and its story into Lore-Forge.
- * `lore mcp` runs it on stdin/stdout for Claude Desktop, Claude Code, Codex, Cursor and other MCP clients.
+ * `lore mcp` runs it on stdin/stdout for Claude Desktop, Claude Code, Codex and other MCP clients.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -96,7 +96,7 @@ const entrySchema = z.object({
   relations: opt(z.array(z.object({ type: z.string(), target: z.string(), from: date.optional(), to: date.optional(), note: z.string().optional() }))).describe('Replaces the whole list; link_entries adds one at a time.'),
   visual: opt(z.record(z.string(), z.string())).describe('How it looks, for pictures: character appearance, build, clothing, palette, features, props; place architecture, climate, palette, scale; faction emblem, attire, palette; item material, size, details; event scene, mood. This is the Default look.'),
   looks: opt(z.array(lookSchema)).describe('Other looks over time. When the appearance changes for good or for a while (a war wound, a coronation, new clothes, growing old), add a look instead of rewriting visual. Each look given changes the look with its id (else its name), only in the fields given, or is added; looks you leave out stay.'),
-  picture: opt(z.object({ icon: z.string().optional(), color: z.string().optional(), accent: z.string().optional(), image: z.string().optional() })).describe('Card look: a game-icons.net icon name and #rrggbb colours, or one of its images.'),
+  picture: opt(z.object({ icon: z.string().optional(), color: z.string().optional(), accent: z.string().optional(), image: z.string().optional() })).describe('Card look: an icon name and #rrggbb colours, or one of its images.'),
   chapter: opt(z.string()), bookOrder: opt(z.number()),
   fields: opt(z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))).describe('Values for the book\'s own fields of this type (get_book lists them), by key or name: {"hp": 30, "playable": true, "rarity": "rare"}. Only the values given change; null removes one.'),
   pins: opt(z.array(z.object({
@@ -136,7 +136,7 @@ const detailsSchema = z.object({
 const coverSchema = z.object({
   color: opt(z.string()).describe('#rrggbb, top of the cover gradient.'),
   color2: opt(z.string()).describe('#rrggbb, bottom of the gradient.'),
-  icon: opt(z.string()).describe('Emblem: a game-icons.net name such as crown, dragon-head, castle, compass, camel-head, or "none".'),
+  icon: opt(z.string()).describe('Emblem: an icon name such as crown, dragon-head, castle, compass, camel-head, or "none".'),
   iconColor: opt(z.string()),
   titleColor: opt(z.string()),
   font: opt(z.string()).describe('Title font, e.g. Cinzel Decorative, Uncial Antiqua, IM Fell English, EB Garamond, Pirata One.'),
@@ -539,7 +539,7 @@ export function createServer(opts: ServerOptions = {}): McpServer {
       format: z.enum(['pdf', 'docx', 'epub']).optional().describe('Default pdf. Word and EPUB are for the Story Book only.'),
       output: z.string().optional().describe('A file or folder path.'),
     },
-  }, async (a) => attempt(() => exportBook(lib.resolveBook(a.book), { kind: a.kind ?? 'story-book', format: a.format ?? 'pdf', ...(a.output ? { output: a.output } : {}), ...(fontDir ? { fontDir } : {}), ...(coverFontDir ? { coverFontDir } : {}) })));
+  }, async (a) => attempt(() => { const dir = lib.resolveBook(a.book); return exportBook(dir, { ...(lib.isReadOnly(dir) ? { exportsDir: join(lib.worldsDir(), 'exports') } : {}), kind: a.kind ?? 'story-book', format: a.format ?? 'pdf', ...(a.output ? { output: a.output } : {}), ...(fontDir ? { fontDir } : {}), ...(coverFontDir ? { coverFontDir } : {}) }); }));
 
   server.registerPrompt('write_story', {
     title: 'Write a story in Lore-Forge',

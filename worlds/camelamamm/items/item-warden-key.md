@@ -30,7 +30,7 @@ images:
       tool: Grok Bot image generation
       prompt: Painterly fantasy concept art of The Warden Key, from its visual description
       date: "2026-11-05"
-      rights: Made for the Lore-Forge sample world; MIT like the rest of the repo
+      rights: Made for the Lore-Forge sample world; under the same licence as the rest of the repository
 ---
 
 The key does not turn when forced. It turns when it is ready, which is the only lesson the Well Wardens ever bothered to write down.

@@ -1,6 +1,6 @@
 # AI assistants (MCP)
 
-Lore-Forge works with AI apps such as Claude, Codex and Cursor. Connect your app once, then ask it something like:
+Lore-Forge works with AI apps such as Claude and Codex. Connect your app once, then ask it something like:
 
 > Write me a story about camels in Lore-Forge.
 
@@ -19,7 +19,6 @@ In the library, choose **Connect AI** (top right), then **Connect** next to your
 | **Claude Desktop** | Adds Lore-Forge to `claude_desktop_config.json` in the folder Claude Desktop reads: on Windows `%APPDATA%\Claude`, or for the Microsoft Store version `%LOCALAPPDATA%\Claude-Data\claude_…` (older Store versions: `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude`); on macOS `~/Library/Application Support/Claude`; on Linux `~/.config/Claude` | Quit Claude Desktop completely (also from the tray or menu bar) and open it again |
 | **Claude Code** | Runs `claude mcp add --scope user lore-forge …`, so every project sees it | Start a new session |
 | **Codex** | Adds `[mcp_servers.lore-forge]` to `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`), which the Codex CLI and IDE extension share | Start a new session |
-| **Cursor** | Adds Lore-Forge to `~/.cursor/mcp.json` | Reload Cursor, or open **Settings → MCP** |
 
 - The first change to a settings file keeps a copy of the original next to it, as `<file>.before-lore-forge`. Only the `lore-forge` entry is added or removed; everything else in the file stays as it was. A file that is not valid JSON is left alone, with a message.
 - **Remove** takes Lore-Forge out of that app again.
@@ -77,7 +76,7 @@ The assistant can make a picture for every character, place, faction, item and e
 
 | **ChatGPT (Codex)** | no key: a ChatGPT plan and the [Codex app](https://github.com/openai/codex) on this computer, signed in (`codex login`) | Codex's own image tool |
 
-In **Connect AI → Pictures**, choose the service, paste the key and choose **Check and save**. Lore-Forge checks the key with the service, finds the newest image model it can use and saves both. **Check and save** again later looks for a newer model; if the saved model is retired, Lore-Forge finds a new one by itself. **Delete the saved key** removes the key from this computer, and **None** turns pictures off.
+In **Connect AI → Pictures**, choose the service, paste the key and choose **Check and save**. Lore-Forge checks the key with the service, finds the newest image model it can use and saves both. With a key saved, **Model** lists every image model the key can use, as the service lists them now, so you can pick another one (the newest is marked); **Check and save** keeps your pick. **Check and save** again later looks for a newer model; if the saved model is retired, Lore-Forge finds a new one by itself. **Delete the saved key** removes the key from this computer, and **None** turns pictures off.
 
 - The service bills each picture to your account. It usually costs a few cents.
 - **ChatGPT (Codex)** has no key and no bill per picture: Lore-Forge starts Codex in an empty temporary folder, gives it the picture prompt and takes the picture it draws. Codex may write only in that folder. A picture takes one to two minutes and counts against your plan's Codex usage. **Check and save** looks whether Codex is installed and signed in.

@@ -108,7 +108,7 @@ Kadir leads caravans between [[place-qarim|Qarim]] and Saltmere.
 
   `ref` fields hold one id or name, `refs` a list. They count as relations (a character's `home` as
   `lives-in`, a place's `ruler` as `rules` from the ruler, ...) for the rules, the snapshot's `references` and the graphs.
-- `picture` (0.4) is the card picture: `{icon?, color?, accent?, image?}`, a game-icons name, background and
+- `picture` (0.4) is the card picture: `{icon?, color?, accent?, image?}`, an icon name (one of the app's icons), background and
   icon colours (`#rrggbb`), or one of the entry's images. Without it, `entryIcon(entry)` picks a default from
   the gender, kind, name or summary.
 - `tags` (a list of keywords) is still read and kept, but the app no longer edits it.
@@ -140,7 +140,7 @@ Kadir leads caravans between [[place-qarim|Qarim]] and Saltmere.
   "coverTitleSize", "authorSize"}` (all optional; `trim` is `6x9`, `5.5x8.5`, `a5`, `a4` or `letter`;
   `dropCap` is `none`, `raised` (default) or `dropped`; sizes are points, the cover sizes percent; the
   copyright page is always printed, with a plain notice when `copyright` is empty) and `"cover": {"color", "color2", "icon", "iconColor", "image", "titleStyle", "titleColor"}` (all optional;
-  colours are `#rrggbb` or `#rrggbbaa`, `image` is a world-relative path or `"none"`, `icon` a game-icons name or
+  colours are `#rrggbb` or `#rrggbbaa`, `image` is a world-relative path or `"none"`, `icon` one of the app's icon names or
   `"none"`, `titleStyle` is `display`, `serif` or `sans`) for the book cover on the shelf, Home and the PDFs.
   `"artStyle"` (optional string) describes the look of the world's pictures; the MCP server adds it to every
   picture prompt. Image tools of your own can use it the same way. `"writingStyle"` (optional string) says how

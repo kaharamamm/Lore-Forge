@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
-  "description": "Lore-Forge MCP server: lets AI assistants (Claude, Codex, Cursor, ...) write whole worlds and stories in Lore-Forge.",
+  "description": "Lore-Forge MCP server: lets AI assistants (Claude, Codex, ...) write whole worlds and stories in Lore-Forge.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/kaharamamm/Lore-Forge.git",
