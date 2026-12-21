@@ -1,4 +1,5 @@
 // Renders src/renderer/icon.svg to the app icon files in build/: PNGs, icon.ico (Windows) and icon.icns (macOS).
+// Sizes up to 32 px come from icon-small.svg, a simpler drawing without the small stars and the text lines.
 // Run with Electron so no image tools are needed: `npx electron scripts/app-icon.cjs` (under xvfb-run on a headless box).
 const { app, BrowserWindow } = require('electron');
 const { mkdirSync, readFileSync, writeFileSync } = require('node:fs');
@@ -7,6 +8,7 @@ const { join } = require('node:path');
 const root = join(__dirname, '..');
 const out = join(root, 'build');
 const svg = readFileSync(join(root, 'src/renderer/icon.svg'), 'utf8');
+const smallSvg = readFileSync(join(root, 'src/renderer/icon-small.svg'), 'utf8');
 const SIZES = [16, 24, 32, 48, 64, 128, 256, 512, 1024];
 
 /** ICO with PNG images inside (Windows Vista and later read these). */
@@ -46,7 +48,7 @@ app.whenReady().then(async () => {
       img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = ${size};
         const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, ${size}, ${size}); ok(c.toDataURL('image/png')); };
       img.onerror = () => fail(new Error('the SVG did not load'));
-      img.src = 'data:image/svg+xml;base64,' + ${JSON.stringify(Buffer.from(svg).toString('base64'))};
+      img.src = 'data:image/svg+xml;base64,' + ${JSON.stringify(Buffer.from(size <= 32 ? smallSvg : svg).toString('base64'))};
     })`);
     bySize.set(size, Buffer.from(url.split(',')[1], 'base64'));
   }

@@ -2,6 +2,12 @@
 
 Lore-Forge'daki tüm önemli değişiklikler burada listelenir. Biçim [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) kurallarına, sürüm numaraları da [Anlamsal Sürümleme](https://semver.org/) kurallarına uyar.
 
+## [Unreleased]
+
+### Değişenler
+
+- **Yeni uygulama simgesi.** Parlayan bir yıldızın altında, altın bir örsün üstünde kırmızı kurdeleli açık bir kitap. Her boyutta net görünüyor; en küçük boyutlar (görev çubuğu ve tarayıcı sekmeleri) için daha sade bir çizimi var. Uygulamada, kurulum dosyalarında ve dışa aktardığınız web sitelerinde görünüyor.
+
 ## [1.3.0] - 2026-12-21
 
 ### Eklenenler

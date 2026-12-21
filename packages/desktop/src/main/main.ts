@@ -822,7 +822,7 @@ function registerIpc(): void {
     await mkdir(folder, { recursive: true });
     for (const page of site.pages) await writeFile(join(folder, page.file), page.html, 'utf8');
     // Lore-Forge's icon for the browser tab: the SVG as it is, and a small PNG (180 px, a phone's home screen size).
-    await copyFile(join(__dirname, 'renderer', 'icon.svg'), join(folder, 'icon.svg'));
+    await copyFile(join(__dirname, 'renderer', 'icon-small.svg'), join(folder, 'icon.svg'));
     await writeFile(join(folder, 'icon.png'), nativeImage.createFromPath(join(__dirname, 'icon.png')).resize({ width: 180, height: 180, quality: 'best' }).toPNG());
     let pictures = 0;
     for (const file of site.files) {

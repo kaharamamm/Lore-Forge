@@ -35,6 +35,7 @@ await cp('src/renderer/index.html', 'dist/renderer/index.html');
 await cp('src/renderer/styles.css', 'dist/renderer/styles.css');
 // App icon: the SVG for the library and the favicon, the PNG for the window and taskbar (from `npm run icons`).
 await cp('src/renderer/icon.svg', 'dist/renderer/icon.svg');
+await cp('src/renderer/icon-small.svg', 'dist/renderer/icon-small.svg');
 // The studio's logo (About, the library's footer).
 await cp('src/renderer/brand', 'dist/renderer/brand', { recursive: true });
 await cp('build/icon.png', 'dist/icon.png');

@@ -161,7 +161,7 @@ LORE_FORGE_ASK_SCRIPT=$PWD/my-fake-claude.cjs npx electron packages/desktop
 
 ### Icons
 
-The icons are Lore-Forge's own, drawn for the app in one style (a solid silhouette with a few bold cut lines) and kept as SVG path data on a 512 × 512 canvas in `packages/core/src/icons.ts`, one entry per name. The master drawings and the tracer that turns them into paths are kept in the MCVC Games studio library, not in this repository. A new icon is drawn in the same style, black on white, traced, and added under its name; directional icons keep the direction the app expects (`plain-arrow` points down, and the styles turn it). The app icon's source is `packages/desktop/src/renderer/icon.svg`; `npm run icons -w @lore-forge/desktop` renders the installer icons into `packages/desktop/build/` (it runs Electron, so it needs a display or `xvfb-run -a`).
+The icons are Lore-Forge's own, drawn for the app in one style (a solid silhouette with a few bold cut lines) and kept as SVG path data on a 512 × 512 canvas in `packages/core/src/icons.ts`, one entry per name. The master drawings and the tracer that turns them into paths are kept in the MCVC Games studio library, not in this repository. A new icon is drawn in the same style, black on white, traced, and added under its name; directional icons keep the direction the app expects (`plain-arrow` points down, and the styles turn it). The app icon's source is `packages/desktop/src/renderer/icon.svg`, with `icon-small.svg`, a simpler drawing, for sizes up to 32 px and the browser tab of exported websites; `npm run icons -w @lore-forge/desktop` renders the installer icons into `packages/desktop/build/` (it runs Electron, so it needs a display or `xvfb-run -a`).
 
 ## Build, Packaging, and Releases
 

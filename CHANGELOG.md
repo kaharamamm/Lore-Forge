@@ -2,6 +2,12 @@
 
 All notable changes to Lore-Forge are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **A new app icon.** An open book with a red ribbon on a golden anvil, under a burning star, sharp at every size, with a simpler drawing for the smallest ones (the taskbar and browser tabs). It shows in the app, its installers and the websites you export.
+
 ## [1.3.0] - 2026-12-21
 
 ### Added
