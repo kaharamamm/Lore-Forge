@@ -1,6 +1,6 @@
 # Project state
 
-Where Lore-Forge stands and what comes next, so work can resume without earlier conversations. Updated 20 December 2026.
+Where Lore-Forge stands and what comes next, so work can resume without earlier conversations. Updated 21 December 2026.
 
 ## Now
 
@@ -18,6 +18,7 @@ Where Lore-Forge stands and what comes next, so work can resume without earlier 
 | Cursor is no longer offered in Connect AI; other apps connect with **Copy the settings**. | Connect AI | |
 | The icons are Lore-Forge's own: drawn for the app, then traced to vectors, carved style, same names as before, so books keep their emblems. No third-party icon credit is needed. Approved by the owner on 21 Dec 2026; the master drawings and vectors are kept in the studio's asset library, not in this repository. | All icons | Keeping the old icon set (it needs a credit line); tracing the old set (not original). |
 | Credits: About shows MCVC Games and Ahmet Kadir Zengin, the library has a footer, the installer metadata names the studio (`© 2026 MCVC Games · Ahmet Kadir Zengin`). Open-source licences sit behind **Open-source licences** in About. Exported books carry no Lore-Forge or studio branding. | About, library, installers | Branding in users' books: the books are theirs. |
+| README and advertising pictures promote the app: the app icon as a real forge, real screens of the app rising from the book, one short headline per picture. Approved by the owner on 21 Dec 2026. Files are `docs/media/lore-forge-<subject>-v<version>`; the masters and the recording tools are kept in the studio's asset library. | README, link preview, GIF, trailer | Pictures built from the sample book's own art (they advertise the book, not the app); gold-framed callouts. |
 
 ## Build, run and check
 
@@ -34,5 +35,6 @@ The smoke run prints `SMOKE OK {...}` or `SMOKE FAIL ...` and takes four to six 
 
 ## Open work
 
-- **README pictures.** The README's pictures and GIF show 1.2.0 (the old icons, no About or footer, no model pickers). New ones need the owner's review before they are committed.
+- **Trailer.** A 67-second trailer for 1.3.0 is made but not in the repository; the owner uploads it, then the README gets its link.
+- **Link preview.** `docs/media/lore-forge-social-v1.3.0.png` has to be set by hand in the GitHub repository's settings (Social preview).
 - **Patch notes in 1.3.0.** The app's own Patch notes in 1.3.0 still say the download got smaller; the changelog and the release page were corrected after the build. The next release carries the corrected text.

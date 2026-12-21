@@ -1,24 +1,76 @@
 <div align="center">
 
-<img src="packages/desktop/build/icon.png" alt="Lore-Forge icon" width="96">
+<img src="docs/media/lore-forge-hero-v1.3.0.jpg" alt="Lore-Forge: Forge worlds that hold together. The relationship web, a caught contradiction and the world map rise from an open book on an anvil" width="100%">
 
 # Lore-Forge
 
-**Write your game worlds. Catch the contradictions.**
+**The free writing app that knows your whole story, and tells you when it breaks.**
 
-A free, offline desktop app for the worlds, lore, characters and stories of your games.
-Every world is a plain folder of Markdown and YAML, checked live for contradictions, laid out on a LegendKeeper-style timeline, and exported as a World Codex and a print-ready Story Book (PDF, Word, EPUB or Markdown), or read aloud into an audiobook.
+Characters, places, events, maps and chapters in one app, on your own computer. For novels, games and tabletop campaigns.
 
 [![Latest release](https://img.shields.io/github/v/release/kaharamamm/Lore-Forge?label=release&color=c9963f)](https://github.com/kaharamamm/Lore-Forge/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/kaharamamm/Lore-Forge/total?color=c9963f)](https://github.com/kaharamamm/Lore-Forge/releases)
 [![Licence: MCVC Games License 1.1](https://img.shields.io/badge/licence-MCVC%20Games%201.1-c9963f)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-555)](#download)
 
-[**Download**](#download) · [Features](#features) · [Write with AI](#write-with-an-ai-assistant) · [Quick start](#quick-start) · [User guide](docs/USER-GUIDE.md) · [World format](docs/FORMAT.md)
+### [Download for Windows, macOS or Linux](#download)
 
-<img src="docs/media/demo.gif" alt="Lore-Forge demo: opening Camelamamm from the library shelf, editing Queen Samira so an after-death error appears and marking it intended, the timeline, the relationship web, Mr Camel's journey on the map, a story chapter with proposals, the planning board, and the Story Book preview with its audiobook option" width="100%">
+[Features](#features) · [Write with AI](#write-with-an-ai-assistant) · [Quick start](#quick-start) · [User guide](docs/USER-GUIDE.md) · [World format](docs/FORMAT.md)
+
+<img src="docs/media/lore-forge-demo-v1.3.0.gif" alt="A character is marked dead with a death year of 510, and Lore-Forge at once shows the event she can no longer be part of" width="100%">
 
 </div>
+
+---
+
+## What you get
+
+<table>
+  <tr><td><b>No more plot holes</b></td><td>Dates, deaths, births and family ties are checked while you type.</td></tr>
+  <tr><td><b>One place for everything</b></td><td>Characters, places, factions, items, events and notes, all linked.</td></tr>
+  <tr><td><b>From first idea to finished book</b></td><td>Plan, write, illustrate, then export to PDF, Word, EPUB or an audiobook.</td></tr>
+  <tr><td><b>Yours, for good</b></td><td>Free, no account, works offline. Every world is a folder of plain text files.</td></tr>
+</table>
+
+## Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/media/lore-forge-check-v1.3.0.jpg" alt="The contradiction check on Queen Samira: she died in 510 but takes part in an event in 512" width="100%"><br><b>Plot holes, caught.</b> A character acts after their death. A child is older than the parent. A city is visited before it was founded. Each warning points at the exact field: <b>Go to</b> jumps there, and <b>Mark intended</b> keeps a contradiction you want.</td>
+    <td width="50%" valign="top"><img src="docs/media/lore-forge-write-v1.3.0.jpg" alt="A chapter with linked names, and a proposal to add the Street of Kettles as a new place" width="100%"><br><b>It takes notes while you write.</b> Write chapter by chapter, or import a manuscript from Word, Markdown or plain text. Names link to their entries, and new people, places and events are offered as entries. Nothing is added until you choose.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/media/lore-forge-web-v1.3.0.jpg" alt="The relationship web around Mr Camel" width="100%"><br><b>Know who hates whom.</b> Allies, enemies, families, owners and factions in a relationship web and a family tree. Drag from the gold dot on one card to another card to link them.</td>
+    <td width="50%" valign="top"><img src="docs/media/lore-forge-timeline-v1.3.0.jpg" alt="The timeline, zoomed in on six lifetimes" width="100%"><br><b>Centuries at a glance.</b> Eras, lifetimes and events on one timeline, with your own calendar and dates as exact or as vague as you like.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/media/lore-forge-map-v1.3.0.jpg" alt="Mr Camel's journey drawn through three places on the map of the Sunsea" width="100%"><br><b>Track every journey.</b> Pin places on your own map pictures, move through the years to see what happened where, and draw anyone's route stop by stop.</td>
+    <td width="50%" valign="top"><img src="docs/media/lore-forge-board-v1.3.0.jpg" alt="The planning board with six chapter cards and the grid of who is in which chapter" width="100%"><br><b>See your whole plot.</b> Every chapter as a card with its date, point of view, summary and progress. Drag to reorder, plan chapters you have not written yet, and see who is in which chapter.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/media/lore-forge-ai-v1.3.0.jpg" alt="Ask AI after adding Mrs Quince, a rival tea merchant, linking her to Mr Camel and checking the book" width="100%"><br><b>Put AI to work on your world.</b> Optional. Ask Claude Code or Codex from inside the book, on your own plan. Every step shows as it happens, the book is checked for contradictions, and <b>Undo</b> takes a task back.</td>
+    <td width="50%" valign="top"><img src="docs/media/lore-forge-listen-v1.3.0.jpg" alt="Read aloud in the first chapter, with the sentence being read marked" width="100%"><br><b>Hear your story out loud.</b> Thirteen English voices that run on your computer without the internet. <b>Save audiobook…</b> turns the whole story into one file with chapter marks and the cover.</td>
+  </tr>
+</table>
+
+<img src="docs/media/lore-forge-export-v1.3.0.jpg" alt="The cover and first chapter of an exported Story Book, with Save PDF, Word, EPUB and audiobook" width="100%">
+
+**From idea to finished book.** Save a typeset Story Book as PDF, Word or EPUB, with trim sizes, margins, fonts, drop caps, a copyright page and your cover. Or save a World Codex, the reference book of your world.
+
+### And for game makers
+
+- **Your own fields.** Give characters HP, items damage, anything you need, and take them into your engine as game data.
+- **Looks that change.** An entry can look different after a war or in old age, each look with its own pictures and 3D models.
+- **Art briefs.** Reference pictures and notes for artists and 3D tools, kept with the entry.
+- **Share it.** Send a whole book as one file, or as a website that opens in any browser.
+
+Your worlds live in your own folders as Markdown with YAML, so they work with git and other tools. Nothing you write leaves your computer unless you connect an AI app or picture service yourself.
+
+The pictures show the sample world Camelamamm in a copy of the app's own library. The contradiction, the chapter plans and Mrs Quince were added for them.
+
+The app speaks English and Turkish (**Settings → Language**, with the flags) and checks your spelling in both. Every change to an entry can be undone with Ctrl+Z, and **History** keeps earlier versions of the whole book, ready to put back.
+
+More in the [user guide](docs/USER-GUIDE.md).
 
 ---
 
@@ -51,52 +103,6 @@ The builds are not code-signed (signing needs paid certificates), so the first s
 - **Windows:** SmartScreen says *"Windows protected your PC"*. Choose **More info**, then **Run anyway**.
 - **macOS:** *"Lore-Forge cannot be opened because Apple cannot check it"*. Open **System Settings → Privacy & Security**, scroll down and choose **Open Anyway** (or right-click the app in Applications and choose **Open**). If macOS says the app *"is damaged"*, run `xattr -dr com.apple.quarantine /Applications/Lore-Forge.app` once in Terminal.
 - **Linux AppImage:** if it says *"AppImages require FUSE"*, install `libfuse2t64` (Ubuntu 24.04) or `libfuse2` (22.04). If it exits with *"GPU process isn't usable"*, start it with `--no-sandbox` or use the `.deb`.
-
----
-
-## Why Lore-Forge
-
-- **Canon you can trust.** Consistency rules run while you type: a character acting after their death, a parent born after their child, a city visited before it was founded. Each warning points at the exact field and the fact it breaks; **Go to** jumps there, **Mark intended** keeps a contradiction on purpose.
-- **Your files, not a cloud.** A world is a folder of Markdown with YAML front matter. It works offline, lives happily in git, diffs cleanly and can be read by other tools. **Share…** packs a whole book into one file to send to a friend (a double-click opens it), or makes a website of it that opens in any browser, or game data for your engine. Nothing you write leaves your machine unless you connect an AI app or picture service yourself.
-- **Works with your AI.** Ask Claude, Codex or another MCP app for a story and it writes the whole book in Lore-Forge: entries, relationships, chapters and pictures, checked for contradictions. Or ask from inside a book: the **Ask AI** tab runs Claude Code or Codex on your own plan, with the model and effort you pick from the ones your app offers, and shows each change as it happens.
-- **Built for game worlds.** Custom calendars and eras, partial dates, a LegendKeeper-style timeline, family trees, relationship webs, maps with your places pinned on them, art briefs and reference images for artists and 3D tools. Fields of your own per entry type (HP, damage, rarity) go into game data with their values. An entry can change its look over time (after a war, in old age), each look with its own pictures and 3D models.
-- **From notes to a book.** Write the story chapter by chapter, or import a manuscript from Word, Markdown or plain text, and plan it on a board of chapter cards. Put pictures between the paragraphs, your own or drawn by AI from that part of the story and the looks of who is in it. Lore-Forge proposes entries from your prose and exports a typeset Story Book (PDF, Word, EPUB e-book or Markdown), with A4 among the trim sizes and Word matching the PDF including the cover.
-- **Hear your story.** **Read aloud** reads a chapter in one of thirteen English voices that run on your computer, free and without the internet, and **Save audiobook…** turns the whole story into one audio file with chapter marks and the cover. Names are said the way their pronunciation is written.
-
-## Features
-
-<table>
-  <tr>
-    <td width="50%" valign="top"><img src="docs/media/library.png" alt="The library: each world is a book on a shelf" width="100%"><br><b>Library.</b> Worlds as books on shelves. Drag freely to rearrange; <b>New book</b> stays first on the top shelf. Duplicate keeps the cover colours and stays on the shelf.</td>
-    <td width="50%" valign="top"><img src="docs/media/world-home.png" alt="World home with the book cover and entry cards" width="100%"><br><b>World home.</b> Cover, counts and a card for every entry. <b>Share…</b> sends the book as one file, a website or game data.</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><img src="docs/media/entry.png" alt="The entry editor for Mr Camel" width="100%"><br><b>Editor.</b> Structured fields per type, dates on your own calendar, linked names, fields of your own, and how a name is said. A circular entry image sits in the title when one is set.</td>
-    <td width="50%" valign="top"><img src="docs/media/warnings.png" alt="An after-death error for Queen Samira in the entry and in the warnings panel" width="100%"><br><b>Consistency warnings.</b> Live, with <i>Go to</i> and <i>Mark intended</i>, in the entry and in the side panel.</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><img src="docs/media/relationships.png" alt="The relationship web around Mr Camel" width="100%"><br><b>Relationship web and family tree.</b> Drag to link entries.</td>
-    <td width="50%" valign="top"><img src="docs/media/timeline.png" alt="The timeline with eras, lifespans and events" width="100%"><br><b>Timeline.</b> LegendKeeper-style Gantt on d3: era bands, swimlanes, icon+title bars, image cards, an overview strip, and a Lanes | Stacked toggle.</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><img src="docs/media/story.png" alt="The Story space with a chapter and proposals" width="100%"><br><b>Story.</b> A chapter-by-chapter manuscript that proposes entries from your text. <b>Replace…</b> works across every chapter, and <b>Ask AI</b> works on a chapter or the part you chose.</td>
-    <td width="50%" valign="top"><img src="docs/media/story-book-pdf.png" alt="Cover and first pages of the exported Story Book PDF" width="100%"><br><b>Story Book and World Codex.</b> PDF, Word, EPUB and Markdown. A4 among the sizes; copyright page and drop-cap options; Word matches the PDF, cover included.</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><img src="docs/media/map.png" alt="The map of the Sunsea with Mr Camel's journey drawn through Camelamamm, the Glass Dunes and the Hollow of Echoes, and the card for Camelamamm" width="100%"><br><b>Maps.</b> Your places pinned on your own map pictures, or on one the AI draws from your places. Point at a pin to see who lives there and what happened there; move through the years to see events at their places, and draw someone's journey.</td>
-    <td width="50%" valign="top"><img src="docs/media/ask-ai.png" alt="Ask AI adding a rival tea merchant for Mr Camel, with each step and an Undo button, beside the new entry" width="100%"><br><b>Ask AI.</b> Claude Code or Codex works on the open book with Lore-Forge's own tools. Each step shows as it happens, and <b>Undo</b> takes a task back.</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><img src="docs/media/board.png" alt="The planning board with a card for each of the six chapters, and the grid of who is in which chapter" width="100%"><br><b>Planning board.</b> Every chapter as a card with its date, point of view, what happens and how far it is. Drag to reorder, plan chapters not yet written, and see who is in which chapter.</td>
-    <td width="50%" valign="top"><img src="docs/media/read-aloud.png" alt="Read aloud in the first chapter, with the sentence being read marked and the voice and speed below" width="100%"><br><b>Read aloud and audiobook.</b> Thirteen English voices that run on your computer without the internet. The sentence being read is marked; <b>Save audiobook…</b> reads the whole story into one file.</td>
-  </tr>
-</table>
-
-The warning in these screenshots was added on purpose to a copy of the sample world; the sample world itself has none.
-
-The app speaks English and Turkish (**Settings → Language**, with the flags) and checks your spelling in both. Every change to an entry can be undone with Ctrl+Z, and **History** keeps earlier versions of the whole book, ready to put back.
-
-More in the [user guide](docs/USER-GUIDE.md).
 
 ## Write with an AI assistant
 
