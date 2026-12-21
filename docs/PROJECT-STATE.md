@@ -4,7 +4,7 @@ Where Lore-Forge stands and what comes next, so work can resume without earlier 
 
 ## Now
 
-- **Released:** 1.3.0 (21 December 2026): Windows installer, `.deb`, AppImage and macOS disk images (Apple Silicon and Intel) from the Release workflow, with the update feeds. Later changes collect under `[Unreleased]` in [CHANGELOG.md](../CHANGELOG.md).
+- **Released:** 1.3.1 (21 December 2026, the new app icon), a few hours after 1.3.0: Windows installer, `.deb`, AppImage and macOS disk images (Apple Silicon and Intel) from the Release workflow, with the update feeds. Later changes collect under `[Unreleased]` in [CHANGELOG.md](../CHANGELOG.md).
 - **Branch:** `main` is the only long-lived branch.
 - **Licence:** MCVC Games License 1.1 since 13 December 2026; versions up to 1.2.0 stay MIT ([LICENSE](../LICENSE), [NOTICE](../NOTICE)).
 
@@ -38,4 +38,3 @@ The smoke run prints `SMOKE OK {...}` or `SMOKE FAIL ...` and takes four to six 
 
 - **Trailer.** A 67-second trailer for 1.3.0 is made but not in the repository; the owner uploads it, then the README gets its link.
 - **Link preview.** `docs/media/lore-forge-social-v1.3.0.png` has to be set by hand in the GitHub repository's settings (Social preview).
-- **Patch notes in 1.3.0.** The app's own Patch notes in 1.3.0 still say the download got smaller; the changelog and the release page were corrected after the build. The next release carries the corrected text.
