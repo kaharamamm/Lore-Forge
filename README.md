@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/media/lore-forge-hero-v1.3.0.jpg" alt="Lore-Forge: Forge worlds that hold together. The relationship web, a caught contradiction and the world map rise from an open book on an anvil" width="100%">
+<img src="packages/desktop/build/icon.png" alt="Lore-Forge icon" width="112" height="112">
 
 # Lore-Forge
 
@@ -17,7 +17,7 @@ Characters, places, events, maps and chapters in one app, on your own computer. 
 
 [Features](#features) · [Write with AI](#write-with-an-ai-assistant) · [Quick start](#quick-start) · [User guide](docs/USER-GUIDE.md) · [World format](docs/FORMAT.md)
 
-<img src="docs/media/lore-forge-demo-v1.3.0.gif" alt="A character is marked dead with a death year of 510, and Lore-Forge at once shows the event she can no longer be part of" width="100%">
+<img src="docs/media/lore-forge-hero-v1.3.0.jpg" alt="Lore-Forge: Forge worlds that hold together. The relationship web, a caught contradiction and the world map rise from an open book on an anvil" width="100%">
 
 </div>
 
@@ -31,6 +31,8 @@ Characters, places, events, maps and chapters in one app, on your own computer. 
   <tr><td><b>From first idea to finished book</b></td><td>Plan, write, illustrate, then export to PDF, Word, EPUB or an audiobook.</td></tr>
   <tr><td><b>Yours, for good</b></td><td>Free, no account, works offline. Every world is a folder of plain text files.</td></tr>
 </table>
+
+<img src="docs/media/lore-forge-demo-v1.3.0.gif" alt="A character is marked dead with a death year of 510, and Lore-Forge at once shows the event she can no longer be part of" width="100%">
 
 ## Features
 
