@@ -36,7 +36,7 @@ Lore-Forge'daki tüm önemli değişiklikler burada listelenir. Biçim [Keep a C
 - İlişkiler'de grafiğin altındaki kartlar (Müttefikler ve düşmanlar, Mülkler, Olaylar ve diğerleri) her kaydı, altı renkli çizgili bir ad yerine kenar çubuğundaki gibi resmiyle birlikte yuvarlak bir etikette gösteriyor. Bir olayın tarihi adının yanında duruyor.
 - **Lore-Forge'un kendi simgeleri.** Uygulamadaki, kapaklardaki ve dışa aktarılan kitaplardaki tüm simgeler artık Lore-Forge için çizildi. Adları aynı kaldı; kitaplar amblemlerini korur.
 - **Yeni lisans.** Lore-Forge artık MCVC Games License 1.1 ile sunuluyor (ticari işler dahil her amaçla ücretsiz indirilip kullanılabilir; izinsiz değiştirilemez, kopyalanamaz, dağıtılamaz). 1.2.0 ve önceki sürümler MIT Lisansı altında kalır.
-- **Daha küçük indirme.** Kurulum dosyası yaklaşık 20 MB küçüldü ve Lore-Forge kurulduktan sonra yaklaşık 70 MB daha az yer kaplıyor: içine zaten yerleşik olan parçaların kopyalarını artık taşımıyor.
+- **Daha büyük indirme.** Kurulum dosyası 1.2.0'ınkinden büyük (Windows'ta yaklaşık 220 MB), çünkü Sesli oku'nun sesleri internetsiz çalışsın diye uygulamayla birlikte geliyor. Eskiden iki kez taşıdığı parçalar artık yok.
 - **Yapay zekâ bağla** ve **Yapay zekâya sor** yalnızca bu bilgisayarda bulunan yapay zekâ uygulamalarını listeler. Cursor artık Yapay zekâ bağla'da sunulmuyor; başka her uygulama **Ayarları kopyalayın** ile bağlanabilir.
 
 ### Düzeltilenler
