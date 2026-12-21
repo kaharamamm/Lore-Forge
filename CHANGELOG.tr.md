@@ -4,10 +4,6 @@ Lore-Forge'daki tüm önemli değişiklikler burada listelenir. Biçim [Keep a C
 
 ## [Unreleased]
 
-### Değişenler
-
-- **Yeni lisans.** Lore-Forge artık MCVC Games License 1.1 ile sunuluyor (ticari işler dahil her amaçla ücretsiz indirilip kullanılabilir; izinsiz değiştirilemez, kopyalanamaz, dağıtılamaz). 1.2.0 ve önceki sürümler MIT Lisansı altında kalır.
-
 ### Eklenenler
 
 - **Bölümlerde resim.** Hikâye'deki **Resim…** düğmesi, basılı kitaplardaki gibi, imlecin olduğu yere bir resim koyuyor: iki paragrafın arasına, metin genişliğinde, isterseniz bir alt yazıyla. Kendi dosyanızı kullanabilir ya da Yapay zekâ bağla'da kurulan resim servisine çizdirebilirsiniz. Çizim tarifi bölümün o kısmından, orada adı geçen herkesin ve her şeyin bölümün tarihindeki görünüşüyle görsel tanımından, olayın geçtiği yerden ve kitabın resim üslubundan oluşturuluyor ve servise bunlara uymasını söylüyor; çizmeden önce değiştirebilirsiniz. Pencere resimde kimlerin olduğunu gösteriyor ve görsel tanımı olmayanlar için uyarıyor; onların görünüşünü servis kendisi uydurur. Resim bölüme girmeden önce gösteriliyor: bölüme koyabilir, yeniden çizdirebilir ya da vazgeçebilirsiniz. Resimler Hikâye Kitabı önizlemesinde, PDF'te, Word dosyasında, e-kitapta ve web sitesinde çıkıyor; kelime sayılmıyor, sesli okunmuyor ve metin olarak denetlenmiyor. Lore-Forge'a bağlı yapay zekâ uygulamaları da bir bölümü aynı şekilde resimleyebiliyor (`illustrate_chapter`).
@@ -39,6 +35,8 @@ Lore-Forge'daki tüm önemli değişiklikler burada listelenir. Biçim [Keep a C
 - **Turu başlat** artık Harita, Yapay zekâya sor, planlama panosu ile Hikâye Kitabı ve Dünya Kodeksi adımlarını da gösteriyor; Değiştir, Sesli oku, Paylaş… ve telaffuzların yerini de anlatıyor. Turda on iki adım var.
 - İlişkiler'de grafiğin altındaki kartlar (Müttefikler ve düşmanlar, Mülkler, Olaylar ve diğerleri) her kaydı, altı renkli çizgili bir ad yerine kenar çubuğundaki gibi resmiyle birlikte yuvarlak bir etikette gösteriyor. Bir olayın tarihi adının yanında duruyor.
 - **Lore-Forge'un kendi simgeleri.** Uygulamadaki, kapaklardaki ve dışa aktarılan kitaplardaki tüm simgeler artık Lore-Forge için çizildi. Adları aynı kaldı; kitaplar amblemlerini korur.
+- **Yeni lisans.** Lore-Forge artık MCVC Games License 1.1 ile sunuluyor (ticari işler dahil her amaçla ücretsiz indirilip kullanılabilir; izinsiz değiştirilemez, kopyalanamaz, dağıtılamaz). 1.2.0 ve önceki sürümler MIT Lisansı altında kalır.
+- **Daha küçük indirme.** Kurulum dosyası yaklaşık 20 MB küçüldü ve Lore-Forge kurulduktan sonra yaklaşık 70 MB daha az yer kaplıyor: içine zaten yerleşik olan parçaların kopyalarını artık taşımıyor.
 - **Yapay zekâ bağla** ve **Yapay zekâya sor** yalnızca bu bilgisayarda bulunan yapay zekâ uygulamalarını listeler. Cursor artık Yapay zekâ bağla'da sunulmuyor; başka her uygulama **Ayarları kopyalayın** ile bağlanabilir.
 
 ### Düzeltilenler

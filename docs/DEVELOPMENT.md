@@ -188,6 +188,8 @@ Each builds every package first, then runs electron-builder with `--publish neve
 
 Only the sample world is packaged; other folders in `worlds/` stay private.
 
+The app's code is bundled by `build.mjs`, so the package needs only the libraries that stay outside the bundle. `packages/desktop/package.json` lists just those as `dependencies` (electron-updater, pdfkit, onnxruntime-node); everything else is a `devDependency`, which electron-builder leaves out. Add a new library as a `devDependency` unless it is marked `external` in `build.mjs`. Source maps are not packaged.
+
 ### Releases
 
 Write what changed under `## [Unreleased]` in `CHANGELOG.md` and `CHANGELOG.tr.md` as you go. **Actions → Release → Run workflow** (`.github/workflows/release.yml`) makes a release. Choose a bump (patch, minor, major) from the newest `vX.Y.Z` tag, or type an exact version, and optionally a few words for the top of the release page. The workflow:
@@ -218,7 +220,7 @@ To try the server with a client without touching any app's settings, Claude Code
 
 ### The `lore` command in the packages
 
-`packages/desktop/build/bin/lore` and `lore.cmd` are copied to `resources/bin` and run `resources/app.asar/dist/cli.cjs` with the app's own Electron (`ELECTRON_RUN_AS_NODE=1`). The `.deb` scripts in `packages/desktop/build/linux/` are electron-builder's defaults plus the `/usr/bin/lore` link; compare them with `node_modules/app-builder-lib/templates/linux/` after upgrading electron-builder.
+`packages/desktop/build/bin/lore` and `lore.cmd` are copied to `resources/bin` and run `resources/app.asar/dist/cli.cjs` with the app's own Electron (`ELECTRON_RUN_AS_NODE=1`), pointing `LORE_FORGE_FONTS` and `LORE_FORGE_COVER_FONTS` at the packaged fonts. The `.deb` scripts in `packages/desktop/build/linux/` are electron-builder's defaults plus the `/usr/bin/lore` link; compare them with `node_modules/app-builder-lib/templates/linux/` after upgrading electron-builder.
 
 ## Built-in voices
 

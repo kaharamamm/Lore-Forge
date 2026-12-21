@@ -4,10 +4,6 @@ All notable changes to Lore-Forge are listed here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
-### Changed
-
-- **New licence.** Lore-Forge is now under the MCVC Games License 1.1 (free to download and use for any purpose, including commercial work; not to change, copy or redistribute without permission). Versions up to 1.2.0 stay under the MIT License.
-
 ### Added
 
 - **Pictures in the chapters.** **Picture…** in the Story puts a picture into the chapter where the caret is, the way a printed book has them: between two paragraphs, as wide as the text, with an optional caption. Use a file of your own, or have the picture service set up in Connect AI draw one. The prompt is built from that part of the chapter and from everyone and everything it names, each with their visual description as they look on the chapter's date, plus the place it happens in and the book's picture style, and it tells the service to keep to them; you can change it first. The dialog says who the picture shows and warns about anyone without a visual description, whose look the service would make up. The picture shows before it goes in, to keep, draw again or drop. Pictures show in the Story Book preview, the PDF, the Word file, the e-book and the website; they are not counted as words, read aloud or checked as text. The AI apps connected to Lore-Forge can illustrate a chapter the same way (`illustrate_chapter`).
@@ -40,6 +36,8 @@ All notable changes to Lore-Forge are listed here. The format follows [Keep a Ch
 - In Relationships, the cards under the graph (Allies and enemies, Possessions, Events and the others) show each entry in a pill with its picture, as in the sidebar, in place of a name with a coloured line under it. An event's date stays beside its name.
 - **Lore-Forge's own icons.** Every icon in the app, on the covers and in the exported books is now drawn for Lore-Forge. They keep their names, so books keep their emblems.
 - **Connect AI** and **Ask AI** list only the AI apps found on this computer. Cursor is no longer offered in Connect AI; any other app can still be connected with **Copy the settings**.
+- **New licence.** Lore-Forge is now under the MCVC Games License 1.1 (free to download and use for any purpose, including commercial work; not to change, copy or redistribute without permission). Versions up to 1.2.0 stay under the MIT License.
+- **A smaller download.** The installer is about 20 MB smaller and Lore-Forge takes about 70 MB less room once installed: it no longer carries copies of parts that are already built into it.
 
 ### Fixed
 

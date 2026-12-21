@@ -14,8 +14,12 @@ publish:
   owner: kaharamamm
   repo: Lore-Forge
   releaseType: release
+# Everything else the app uses is bundled into dist by build.mjs: package.json lists only what stays external
+# (electron-updater, pdfkit, onnxruntime-node) as dependencies, so only those reach node_modules in the package.
+# Source maps (ours and the libraries') are for development only.
 files:
   - dist/**/*
+  - "!**/*.map"
   - package.json
   # Read aloud's built-in voices run on ONNX Runtime: only this system's library goes in, without the graphics-card
   # parts (DirectML) the voices do not use, and one copy of the Mac library (the package holds it under two names).
