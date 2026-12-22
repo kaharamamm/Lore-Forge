@@ -4,8 +4,7 @@ Where Lore-Forge stands and what comes next, so work can resume without earlier 
 
 ## Now
 
-- **Released:** 1.3.1 (21 December 2026, the new app icon), a few hours after 1.3.0: Windows installer, `.deb`, AppImage and macOS disk images (Apple Silicon and Intel) from the Release workflow, with the update feeds. Later changes collect under `[Unreleased]` in [CHANGELOG.md](../CHANGELOG.md).
-- **On `main`, not released:** a round of bug fixes (saving while another program writes, imports, exports, the shelf, settings) and Undo after deleting an entry or a chapter; the list is under `[Unreleased]`.
+- **Released:** 1.4.0 (22 December 2026): Windows installer, `.deb`, AppImage and macOS disk images (Apple Silicon and Intel) from the Release workflow, with the update feeds. It brings paragraph-level merging with other programs, Undo after deleting, real quotes and numbered lists, Electron 45.8.2, a complete licence list and a long round of fixes: see [CHANGELOG.md](../CHANGELOG.md). Later changes collect there under `[Unreleased]`.
 - **Branch:** `main` is the only long-lived branch.
 - **Licence:** MCVC Games License 1.1 since 13 December 2026; versions up to 1.2.0 stay MIT ([LICENSE](../LICENSE), [NOTICE](../NOTICE)).
 
