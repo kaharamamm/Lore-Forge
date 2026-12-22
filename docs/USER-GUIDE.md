@@ -98,11 +98,11 @@ Both are pan-and-zoom maps (drag to pan, Ctrl/⌘+scroll or pinch to zoom, Fit t
 
 ### Story (Ctrl+4)
 
-A manuscript space for the whole story, written chapter by chapter, with a word count per chapter and in total. Chapters are saved as `story/NN-slug.md`. **New chapter** under the chapter list adds one at the end. The open chapter's arrows move it up or down, and the bin beside them deletes it (after asking).
+A manuscript space for the whole story, written chapter by chapter, with a word count per chapter and in total. Chapters are saved as `story/NN-slug.md`. **New chapter** under the chapter list adds one at the end. The open chapter's arrows move it up or down, and the bin beside them deletes it (after asking; the note that follows has **Undo**).
 
 **Board** (above the chapter list) shows the story as a planning board: a card for each chapter with its title, date, point of view (a character), what happens in it, and how far it is: **Idea**, **Draft**, **Revised** or **Done**. A chapter without a status counts as an idea until it has text, and as a draft once it has. Drag a card by its grip to move the chapter, or press the arrow keys on the grip. **Plan a chapter** adds a card for a chapter you have not written yet, and **Write** opens a card's chapter. Under the cards, **Who is in which chapter** has a row for each character and a mark for each chapter that names them or is told from their point of view. A character who is in three chapters or more and then missing for a long stretch is noted (*Not seen after chapter 6*), unless they died. A mark opens the chapter where the character is named, and Back returns to the board.
 
-**Import a manuscript…** (on the Story's first screen, and **Import…** at the top of the chapter list) brings in a story written somewhere else: a Word file (.docx), Markdown or plain text. It is split into chapters at its chapter headings (a Word heading, a Markdown heading, or a line such as *Chapter 3: The Well*, *Bölüm 3* or *Prologue*), and the chapters go after the ones the book has. Bold and italic stay. A heading that is only *Chapter 3* takes the chapter's name from the line under it when that line reads as one. The people, places and events in the imported text are proposed as in any chapter.
+**Import a manuscript…** (on the Story's first screen, and **Import…** at the top of the chapter list) brings in a story written somewhere else: a Word file (.docx), Markdown or plain text (UTF-8, UTF-16 or the older Windows way). It is split into chapters at its chapter headings (a Word heading, a Markdown heading, or a line such as *Chapter 3: The Well*, *Bölüm 3* or *Prologue*), and the chapters go after the ones the book has. Bold and italic stay. A heading that is only *Chapter 3* takes the chapter's name from the line under it when that line reads as one. The people, places and events in the imported text are proposed as in any chapter.
 
 As you write, Lore-Forge reads the text and **proposes** what it finds, never adding anything by itself: *King Camel was born in 1998.* proposes a character Camel, born 1998, with the title King. Each proposal shows the sentence it came from, with **Add**, **Edit…**, **Merge…** (fold it into an existing entry as an alias) and **Ignore**. Names that already exist are listed instead of proposed again, and new facts about them show as **Update**.
 
@@ -145,6 +145,7 @@ Lore-Forge keeps snapshots of each book on this computer, in its own folder (not
 - **History** on World Home lists them. Pick one to see what changed since (entries, chapters, the book's settings, pictures), then put one thing back (**Put back**, **Bring back** or **Remove**) or **Restore the whole book to this point**. **Keep a snapshot now** keeps one when you want.
 - **History** in an entry's header shows that entry's earlier versions, field by field next to what it says now, with **Restore this version**.
 - Every restore keeps the book as it was first, so a restore can be taken back too.
+- Deleting an entry or a chapter keeps the book first as well: **Undo** in the note that follows puts it back, and later it is still in **History**.
 - The 80 newest snapshots are kept. Each file's content is stored once, so snapshots of a book that hardly changed take little room.
 
 ### Changes from Outside the App
@@ -182,7 +183,7 @@ Every control is reachable with Tab and Shift+Tab; dialogs keep focus inside the
 
 ## World Codex and Story Book
 
-**World Codex** and **Story Book** in the top bar open an in-app preview built from the same document the files are drawn from. Saving writes the PDF and a Markdown copy next to it (for AI tools), and offers *Show in folder*.
+**World Codex** and **Story Book** in the top bar open an in-app preview built from the same document the files are drawn from. Saving writes the PDF and a Markdown copy next to it (for AI tools), and offers *Show in folder*. A Markdown file of your own with the same name is left alone: the copy then gets a number (*novel 2.md*).
 
 ### World Codex
 

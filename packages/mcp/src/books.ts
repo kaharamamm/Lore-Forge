@@ -3,7 +3,7 @@
  * chapters and pictures, check it and export it. Every change goes through the same parser, serializer and rules as
  * the desktop app, so files written here look exactly like files the app writes.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import YAML from 'yaml';
@@ -1149,7 +1149,8 @@ export async function exportBook(dir: string, o: ExportOptions): Promise<Obj> {
   const name = `${world.manifest.id}-${o.kind === 'codex' ? 'codex' : 'book'}.${o.format}`;
   // The sample book that comes with the app is read-only: its exports go to the library's own exports folder.
   let file = o.output?.trim() ? resolve(o.output.trim()) : join(o.exportsDir ?? join(dir, 'exports'), name);
-  if (o.output?.trim() && !extname(file)) file = join(file, name);
+  // A folder, also one with a dot in its name ("v1.2", or "v1.2/" when it is not there yet).
+  if (o.output?.trim() && (!extname(file) || /[\\/]$/.test(o.output.trim()) || (existsSync(file) && statSync(file).isDirectory()))) file = join(file, name);
   await mkdir(dirname(file), { recursive: true });
   const doc = o.kind === 'codex' ? worldCodex(world) : storyBook(world, o.trim ? { trim: o.trim } : {});
   if (o.format === 'docx') {

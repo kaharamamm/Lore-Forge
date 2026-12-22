@@ -39,7 +39,7 @@ const api: LoreApi = {
   readWorld: (dir) => ipcRenderer.invoke('readWorld', dir),
   peekWorld: (dir) => ipcRenderer.invoke('peekWorld', dir),
   writeFile: (dir, path, content, expect) => ipcRenderer.invoke('writeFile', dir, path, content, expect),
-  deleteFile: (dir, path) => ipcRenderer.invoke('deleteFile', dir, path),
+  deleteFile: (dir, path, expect) => ipcRenderer.invoke('deleteFile', dir, path, expect),
   importImage: (dir, entryId, view, look) => ipcRenderer.invoke('importImage', dir, entryId, view, look),
   readImage: (dir, path) => ipcRenderer.invoke('readImage', dir, path),
   exportPdf: (dir, kind, options) => ipcRenderer.invoke('exportPdf', dir, kind, options ?? {}),
@@ -84,11 +84,11 @@ const api: LoreApi = {
   saveCopy: (dir, path) => ipcRenderer.invoke('saveCopy', dir, path),
   onNavigate: (cb) => void ipcRenderer.on('navigate', (_e, direction: 'back' | 'forward') => cb(direction)),
   onFlushBeforeClose: (cb) => {
-    const listener = () => cb();
+    const listener = (_e: Electron.IpcRendererEvent, ask: number) => cb(ask);
     ipcRenderer.on('flush-before-close', listener);
     return () => void ipcRenderer.removeListener('flush-before-close', listener);
   },
-  flushed: (ok) => ipcRenderer.send('flushed', ok),
+  flushed: (ask, ok) => ipcRenderer.send('flushed', ask, ok),
   askAgents: (refresh) => ipcRenderer.invoke('askAgents', refresh),
   askModels: (agent, refresh) => ipcRenderer.invoke('askModels', agent, !!refresh),
   askSetModel: (agent, model, effort) => ipcRenderer.invoke('askSetModel', agent, model, effort),

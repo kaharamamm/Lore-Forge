@@ -111,7 +111,7 @@ const same = (a: Manifest, b: Manifest): boolean => {
 const info = (s: Snapshot): SnapshotInfo => ({ id: s.id, at: s.at, reason: s.reason, ...(s.label ? { label: s.label } : {}), count: s.count });
 
 /** Written whole: a temporary file next to it, then a rename, so a crash never leaves half a file. */
-async function writeWhole(file: string, data: string | Buffer): Promise<void> {
+export async function writeWhole(file: string, data: string | Buffer): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${randomBytes(3).toString('hex')}.tmp`;
   try {

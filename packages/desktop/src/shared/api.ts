@@ -287,7 +287,7 @@ export interface LoreApi {
    * the app can merge first. Without `expect` the file is written as it is.
    */
   writeFile(dir: string, path: string, content: string, expect?: string | null): Promise<void>;
-  deleteFile(dir: string, path: string): Promise<void>;
+  deleteFile(dir: string, path: string, expect?: string): Promise<void>;
   /** Pick an image file and copy it into images/<entryId>/. Returns its path inside the world. */
   /** Copy a picture into images/<entry-id>/ (images/<entry-id>/<look-id>/ for a look); its path, or null when cancelled. */
   importImage(dir: string, entryId: string, view: ImageView, look?: string): Promise<string | null>;
@@ -372,10 +372,10 @@ export interface LoreApi {
   saveCopy(dir: string, path: string): Promise<string | null>;
   /** Back/forward from the OS (Windows app-command: mouse buttons 4/5, media keys). */
   onNavigate(cb: (direction: 'back' | 'forward') => void): void;
-  /** The window is about to close: write everything waiting to be saved, then call flushed(). Returns a function that stops listening. */
-  onFlushBeforeClose(cb: () => void): () => void;
+  /** The window is about to close: write everything waiting to be saved, then call flushed() with the number asked. Returns a function that stops listening. */
+  onFlushBeforeClose(cb: (ask: number) => void): () => void;
   /** Everything was written (ok), or something could not be (the window then asks before closing). */
-  flushed(ok: boolean): void;
+  flushed(ask: number, ok: boolean): void;
   /**
    * Files of the open world changed outside the app (an AI assistant through `lore mcp`, an editor, git): paths
    * relative to the world folder. Returns a function that stops listening.

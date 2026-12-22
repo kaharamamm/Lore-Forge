@@ -1,5 +1,5 @@
 /// <reference path="./hyphen.d.ts" />
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import PDFDocument from 'pdfkit';
@@ -8,7 +8,7 @@ import tr from 'hyphen/tr/index.js';
 import { bundledFontPath, coverFont } from './fonts.ts';
 import { readPicture } from './gif.ts';
 import { english, type Translate } from './words.ts';
-import { bundledFont, COVER_EMBLEM, DEFAULT_LOOK, ICON_SIZE, ICONS, inlineRuns, placeOnCover, splitAlpha, textLanguage, toMarkdown, trimFor, type Block, type BookLook, type CoverArt, type Doc, type IconName, type MapMark, type Trim } from '@lore-forge/core';
+import { bundledFont, COVER_EMBLEM, DEFAULT_LOOK, ICON_SIZE, ICONS, inlineRuns, isMarkdownCopy, placeOnCover, splitAlpha, textLanguage, toMarkdown, trimFor, type Block, type BookLook, type CoverArt, type Doc, type IconName, type MapMark, type Trim } from '@lore-forge/core';
 
 type Pdf = PDFKit.PDFDocument;
 type Heading = Extract<Block, { kind: 'heading' }>;
@@ -225,7 +225,7 @@ class Layout {
     if (!this.atTop()) this.pdf.y += pt;
   }
 
-  /** Writes text with inline bold/italic, keeping line breaks (verse). */
+  /** Writes text with inline bold/italic, keeping line breaks (verse). Both at once is the bold face, slanted. */
   private runs(text: string, o: { x?: number; y?: number; width?: number; size?: number; color?: string; italic?: boolean; align?: 'left' | 'center' | 'right' | 'justify'; indent?: number } = {}): void {
     const x = o.x ?? this.left;
     const width = o.width ?? this.width;
@@ -237,7 +237,7 @@ class Layout {
       if (!runs.length) runs.push({ text: ' ', bold: false, italic: false });
       runs.forEach((r, i) => {
         this.font(r.bold ? 'b' : r.italic || o.italic ? 'i' : 'r');
-        const opts = { width, continued: i < runs.length - 1, lineGap: this.t.gap, align: o.align ?? 'left', ...(first && i === 0 && o.indent ? { indent: o.indent } : {}) };
+        const opts = { width, continued: i < runs.length - 1, oblique: r.bold && (r.italic || !!o.italic), lineGap: this.t.gap, align: o.align ?? 'left', ...(first && i === 0 && o.indent ? { indent: o.indent } : {}) };
         if (i === 0) this.pdf.text(r.text, x, first && o.y !== undefined ? o.y : this.pdf.y, opts);
         else this.pdf.text(r.text, opts);
       });
@@ -474,13 +474,13 @@ class Layout {
       const y = firstTop + row * line;
       lineWords.forEach((wd, k) => {
         const t = k === lineWords.length - 1 ? wd.text.trimEnd() : wd.text;
-        this.font(wd.bold ? 'b' : wd.italic ? 'i' : 'r').fontSize(S).fillColor(this.ink).text(t, x, y, { lineBreak: false });
+        this.font(wd.bold ? 'b' : wd.italic ? 'i' : 'r').fontSize(S).fillColor(this.ink).text(t, x, y, { lineBreak: false, oblique: wd.bold && wd.italic });
         x += measure(wd, t) + (/\s$/.test(wd.text) ? extra : 0);
       });
     }
     this.pdf.x = this.left;
     this.pdf.y = firstTop + rows * line;
-    const rest = words.slice(i).map((wd) => (wd.bold ? `**${wd.text.trim()}** ` : wd.italic ? `*${wd.text.trim()}* ` : wd.text)).join('').trim();
+    const rest = words.slice(i).map((wd) => { const mark = `${wd.bold ? '**' : ''}${wd.italic ? '*' : ''}`; return mark ? `${mark}${wd.text.trim()}${mark} ` : wd.text; }).join('').trim();
     if (rest) this.bookPara(hyphenate(rest, this.langOf(rest)), 0);
   }
 
@@ -979,15 +979,43 @@ export function sidecarPath(pdfPath: string): string {
   return pdfPath.replace(/\.pdf$/i, '') + '.md';
 }
 
-/** Writes the PDF and its Markdown sidecar (image links relative to the sidecar). */
+/**
+ * Writes the PDF's Markdown copy to book.md, or to the next free name when book.md is a file of the user's own (a
+ * manuscript next to the PDF). An earlier copy made by Lore-Forge is written over, as the PDF is.
+ */
+async function writeCopy(pdfPath: string, text: string): Promise<string> {
+  const first = sidecarPath(pdfPath);
+  for (let i = 1; ; i++) {
+    const file = i === 1 ? first : first.replace(/\.md$/, ` ${i}.md`);
+    let ours = false;
+    try {
+      ours = isMarkdownCopy(await readFile(file, 'utf8'));
+      if (!ours) continue;
+    } catch (e) {
+      // Not free, and nothing can be read from it (a folder, a locked file): left alone.
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        if (i > 100) throw e;
+        continue;
+      }
+    }
+    try {
+      // "wx": a free name is only taken if it is still free.
+      await writeFile(file, text, { flag: ours ? 'w' : 'wx' });
+      return file;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+    }
+  }
+}
+
+/** Writes the PDF and its Markdown copy (image links relative to the copy). */
 export async function writePublication(doc: Doc, worldDir: string, pdfPath: string, fontDir?: string, coverFontDir?: string, t?: Translate): Promise<{ pdf: string; md: string; pages: number; notes: string[] }> {
   const out = resolve(pdfPath);
-  const md = sidecarPath(out);
   const { pdf, pages, notes } = await renderPdf(doc, { worldDir, ...(fontDir ? { fontDir } : {}), ...(coverFontDir ? { coverFontDir } : {}), ...(t ? { t } : {}) });
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, pdf);
-  const href = (file: string) => relative(dirname(md), join(resolve(worldDir), file)).split(sep).join('/');
-  await writeFile(md, toMarkdown(doc, href, t ?? ((s) => s)));
+  const href = (file: string) => relative(dirname(out), join(resolve(worldDir), file)).split(sep).join('/');
+  const md = await writeCopy(out, toMarkdown(doc, href, t ?? ((s) => s)));
   return { pdf: out, md, pages, notes };
 }
 

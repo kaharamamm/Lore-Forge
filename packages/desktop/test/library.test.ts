@@ -111,3 +111,10 @@ test('a Duplicate goes right after its original on the shelf, wherever the copy 
   // An original that is not on the shelf (say, a hidden sample): the copy goes at the end.
   assert.deepEqual(placeAfter(['a', 'copy', 'b'], 'gone', 'copy'), ['a', 'b', 'copy']);
 });
+
+test('a book on a drive that is not connected leaves the shelf but not the list; a deleted one leaves both', () => {
+  const src = disk({ '/w/a': { id: 'a', name: 'A' } }, { recents: ['/usb/books/b', '/w/a', '/w/gone'], away: (d) => d.startsWith('/usb') });
+  const { shelf, recents } = planShelf(src);
+  assert.deepEqual(shelf, ['/w/a']);
+  assert.deepEqual(recents, ['/usb/books/b', '/w/a']);
+});

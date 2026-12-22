@@ -51,7 +51,7 @@ export { worldCodex, CODEX_FORMAT_VERSION, type CodexOptions } from './publish/c
 /** Old names from before the World Bible became the World Codex (0.3.1); kept so existing callers keep working. */
 export { worldCodex as worldBible, CODEX_FORMAT_VERSION as BIBLE_FORMAT_VERSION, type CodexOptions as BibleOptions } from './publish/codex.ts';
 export { bookChapters, storyBook, writtenChapters, CHRONICLE_APPENDIX, LORE_AND_LEGENDS, SINGLE_CHAPTER, type BookChapter, type BookPage, type BookOptions, type ChapterGrouping } from './publish/book.ts';
-export { toMarkdown } from './publish/markdown.ts';
+export { isMarkdownCopy, toMarkdown } from './publish/markdown.ts';
 export { familyTree, TREE_LAYOUT, type FamilyTree, type TreeNode, type TreeEdge } from './views/family-tree.ts';
 export { relationWeb, WEB_LAYOUT, type RelationWeb, type WebOptions, type WebNode, type WebEdge } from './views/relation-web.ts';
 export { timelineModel, yearLabel, yearTicks, monthTicks, packRows, involvesEntry, type TimelineModel, type TimelineLane, type TimelineLook, type TimelineGroup, type EraBand } from './views/timeline-model.ts';

@@ -6,12 +6,13 @@ import { basename, dirname, extname, isAbsolute, join, normalize, relative, reso
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
 import { createWorld, deleteModel, duplicateWorld, importModel, listModels, loadWorld, MODEL_EXTS, moveModels, readModel, readWorldFiles, renameModel, uniqueWorldDir } from '@lore-forge/core/node';
-import { bookSite, calendarProblems, cleanCoverSettings, parseCustomFields, DEFAULT_TRIM, localize, localizeDoc, recordMessages, snapshot, storyBook, TRIMS, viewLabel, worldCodex, type BookSettings, type Calendar, type Doc, type ImageView, type TrimSize, type WorldCoverSettings, type WorldMap } from '@lore-forge/core';
+import { bookSite, calendarProblems, cleanBook, cleanCoverSettings, parseCustomFields, DEFAULT_TRIM, localize, localizeDoc, recordMessages, snapshot, storyBook, TRIMS, viewLabel, worldCodex, type BookSettings, type Calendar, type Doc, type ImageView, type TrimSize, type WorldCoverSettings, type WorldMap } from '@lore-forge/core';
 import { defaultFontDir, systemFontFamilies, writeDocx, writeEpub, writePublication } from '@lore-forge/pdf';
 import type { AboutTexts, CoverImage, CreateWorldOptions, MapPicture, PdfKind, PublishOptions, Settings, SmokeMouse } from '../shared/api.ts';
 import { checkForUpdates, downloadUpdate, installUpdate, setupUpdater, updateState } from './updater.ts';
 import { cleanOrder, orderShelf, placeAfter, planShelf } from '../shared/library.ts';
 import { FolderWatch, isOwnText, libraryFiles, ownTouch, ownWrite, worldFiles } from './watch.ts';
+import { readJsonFile, writeJsonFile } from './json-file.ts';
 import { registerAi } from './ai.ts';
 import { registerOwnPresets } from './own-presets.ts';
 import { codexForPictures, registerAsk } from './ask.ts';
@@ -143,11 +144,7 @@ function defaultWorldsDir(): string {
 }
 
 async function readSettings(): Promise<Settings> {
-  try {
-    return JSON.parse(await readFile(settingsFile(), 'utf8')) as Settings;
-  } catch {
-    return {};
-  }
+  return ((await readJsonFile(settingsFile(), (v) => !Array.isArray(v))) as Settings | undefined) ?? {};
 }
 const worldsDir = async (): Promise<string> => (await readSettings()).worldsDir || defaultWorldsDir();
 /** The languages spell checking checks: as chosen in Settings, else the app's language. */
@@ -166,7 +163,8 @@ function watchWorld(dir: string): void {
 async function watchLibrary(): Promise<void> {
   if (SMOKE) return;
   const root = resolve(await worldsDir());
-  if (libraryWatch?.dir === root) return;
+  // The same folder again keeps its watch, unless that stopped (the folder was gone for a while).
+  if (libraryWatch?.dir === root && !libraryWatch.closed) return;
   libraryWatch?.close();
   await mkdir(root, { recursive: true }).catch(() => {});
   libraryWatch = new FolderWatch(root, libraryFiles, () => win?.webContents.send('library-changed'), 500);
@@ -196,13 +194,14 @@ async function writeSettings(next: Settings): Promise<void> {
     ...(Array.isArray(all.spelling) ? { spelling: all.spelling.filter((l) => (SPELL_LANGUAGES as readonly string[]).includes(l)) } : {}),
   };
   await mkdir(dataDir(), { recursive: true });
-  await writeFile(settingsFile(), JSON.stringify(clean, null, 2));
+  await writeJsonFile(settingsFile(), clean);
 }
 
 /**
  * Every world on the shelf: recent ones first (from any folder), then the rest of the worlds folder, then the sample
  * (see shared/library.ts: one Camelamamm, this app's own; none when Settings hides it). Recent folders that
- * are gone, and samples of other installs, are dropped from recent-worlds.json for good.
+ * are gone, and samples of other installs, are dropped from recent-worlds.json for good; one whose drive is only not
+ * connected stays in it.
  */
 async function listWorlds(): Promise<string[]> {
   const root = await worldsDir();
@@ -218,6 +217,7 @@ async function listWorlds(): Promise<string[]> {
     recents: stored, inRoot, sample: bundledWorld(), ownResources: app.isPackaged ? process.resourcesPath : null,
     hideSample: !!(await readSettings()).hideSample,
     exists: (d) => existsSync(join(d, 'world.json')),
+    away: (d) => !existsSync(dirname(d)),
     info: (d) => {
       try {
         const m = JSON.parse(readFileSync(join(d, 'world.json'), 'utf8')) as { id?: unknown; name?: unknown };
@@ -229,8 +229,8 @@ async function listWorlds(): Promise<string[]> {
     resolve: (d) => resolve(d),
   });
   if (recents.length !== stored.length) {
-    await mkdir(dataDir(), { recursive: true });
-    await writeFile(recentFile(), JSON.stringify(recents, null, 2));
+    const gone = new Set(stored.filter((d) => !recents.includes(d)));
+    await changeRecents((list) => [...new Set(list)].filter((d) => !gone.has(d)));
   }
   // The order the user arranged wins; new worlds go at the end of it.
   return orderShelf(shelf, (await readSettings()).shelfOrder);
@@ -248,8 +248,7 @@ async function recentUploads(): Promise<string[]> {
 }
 async function rememberUpload(path: string): Promise<void> {
   const list = [path, ...(await recentUploads()).filter((p) => p !== path)].slice(0, 12);
-  await mkdir(dataDir(), { recursive: true });
-  await writeFile(uploadsFile(), JSON.stringify(list, null, 2));
+  await writeJsonFile(uploadsFile(), list);
 }
 
 /** A small preview of a picture (96 px wide); the file itself when Electron cannot decode it (webp, gif). */
@@ -288,12 +287,15 @@ async function coverImages(dir: string): Promise<CoverImage[]> {
 
 /** recent-worlds.json as stored. */
 async function storedRecents(): Promise<string[]> {
-  try {
-    const list = JSON.parse(await readFile(recentFile(), 'utf8')) as unknown;
-    return Array.isArray(list) ? list.filter((d): d is string => typeof d === 'string') : [];
-  } catch {
-    return [];
-  }
+  const list = await readJsonFile(recentFile(), Array.isArray);
+  return Array.isArray(list) ? list.filter((d): d is string => typeof d === 'string') : [];
+}
+/** One change to recent-worlds.json at a time, each on the list the one before it wrote. */
+let recentsSaved: Promise<void> = Promise.resolve();
+function changeRecents(change: (list: string[]) => string[]): Promise<void> {
+  const run = recentsSaved.then(async () => writeJsonFile(recentFile(), change(await storedRecents())));
+  recentsSaved = run.catch(() => {});
+  return run;
 }
 async function recentWorlds(): Promise<string[]> {
   return (await storedRecents()).filter((d) => existsSync(join(d, 'world.json')));
@@ -301,14 +303,10 @@ async function recentWorlds(): Promise<string[]> {
 
 async function remember(dir: string): Promise<void> {
   // No limit: every world opened from outside the worlds folder stays on the shelf.
-  const list = [dir, ...(await recentWorlds()).filter((d) => d !== dir)];
-  await mkdir(dataDir(), { recursive: true });
-  await writeFile(recentFile(), JSON.stringify(list, null, 2));
+  await changeRecents((list) => [dir, ...list.filter((d) => d !== dir)]);
 }
 async function forget(dir: string): Promise<void> {
-  const list = (await recentWorlds()).filter((d) => resolve(d) !== resolve(dir));
-  await mkdir(dataDir(), { recursive: true });
-  await writeFile(recentFile(), JSON.stringify(list, null, 2));
+  await changeRecents((list) => list.filter((d) => resolve(d) !== resolve(dir)));
 }
 
 /** The sample world Camelamamm: shipped read-only with the packaged app, in worlds/ when running from source. */
@@ -324,6 +322,9 @@ async function treeHash(dir: string): Promise<string> {
   for (const f of files) h.update(relative(dir, f)).update('\0').update(await readFile(f)).update('\0');
   return h.digest('hex');
 }
+
+/** The book that was open when the page stopped working: opened again with it. */
+let reopen: string | null = null;
 
 function initialWorld(): string | null {
   if (smokeWorld) return smokeWorld;
@@ -436,10 +437,30 @@ async function dataUrl(full: string): Promise<string | null> {
 }
 
 /** Writes a text file the app itself changed (world.json), so the live view does not echo it back. */
-async function writeOwn(path: string, text: string): Promise<void> {
-  ownWrite(path, text);
+async function writeOwn(path: string, text: string, expect?: string): Promise<void> {
   // Whole or not at all, as the other files the app writes (see writeChecked).
-  await writeChecked(path, text);
+  await writeChecked(path, text, expect);
+}
+
+/**
+ * Changes some keys of a book's world.json, every other key staying exactly as it was. One change at a time, each on
+ * the file the one before it wrote: two at once would lose one of them. Changed by another program in between, it is
+ * read and changed again.
+ */
+function changeWorldFile(dir: string, change: (raw: Record<string, unknown>) => void): Promise<void> {
+  const path = resolve(dir, 'world.json');
+  return inTurn(path, async () => {
+    for (let tries = 1; ; tries++) {
+      const was = await readFile(path, 'utf8');
+      const raw = JSON.parse(was) as Record<string, unknown>;
+      change(raw);
+      try {
+        return await writeOwn(path, JSON.stringify(raw, null, 2) + '\n', was);
+      } catch (e) {
+        if (tries >= 5 || !(e as Error).message.startsWith(CHANGED_OUTSIDE)) throw e;
+      }
+    }
+  });
 }
 
 /** world.json "cover" keeps text values and the on/off switches only when they are off (on is the default). */
@@ -448,7 +469,11 @@ function cleanCover(cover: WorldCoverSettings): WorldCoverSettings {
 }
 
 function registerIpc(): void {
-  ipcMain.handle('initialWorld', () => initialWorld());
+  ipcMain.handle('initialWorld', () => {
+    const again = reopen;
+    reopen = null;
+    return again ?? initialWorld();
+  });
   ipcMain.handle('bundledWorld', () => (app.isPackaged ? bundledWorld() : null));
   // The sample for the tour: also when running from source, where it is not marked as bundled.
   ipcMain.handle('sampleWorld', () => bundledWorld());
@@ -583,24 +608,21 @@ function registerIpc(): void {
   ipcMain.handle('peekWorld', async (_e, dir: string) => (existsSync(join(dir, 'world.json')) ? readWorldFiles(dir).catch(() => null) : null));
   ipcMain.handle('writeFile', (_e, dir: string, path: string, content: string, expect?: string | null) => {
     const full = inside(dir, path);
-    // One write per file at a time, in the order they came: two saves of one file never interleave.
-    const k = process.platform === 'win32' ? full.toLowerCase() : full;
-    const job = (writing.get(k) ?? Promise.resolve()).catch(() => {}).then(() => writeChecked(full, content, expect));
-    writing.set(k, job);
-    void job.catch(() => {}).finally(() => { if (writing.get(k) === job) writing.delete(k); });
-    return job;
+    return inTurn(full, () => writeChecked(full, content, expect));
   });
-  ipcMain.handle('deleteFile', async (_e, dir: string, path: string) => {
+  ipcMain.handle('deleteFile', async (_e, dir: string, path: string, expect?: string) => {
     const full = inside(dir, path);
     // After any write of the same file still running, or that write would bring the file back.
-    const k = process.platform === 'win32' ? full.toLowerCase() : full;
-    const job = (writing.get(k) ?? Promise.resolve()).catch(() => {}).then(async () => {
+    return inTurn(full, async () => {
+      // With `expect` (what the user saw), a version another program saved meanwhile is not thrown away unseen.
+      const now = expect === undefined ? undefined : await readFile(full, 'utf8').catch((e: NodeJS.ErrnoException) => {
+        if (e.code === 'ENOENT') return undefined;
+        throw e;
+      });
+      if (now !== undefined && now !== expect && !isOwnText(full, now)) throw new Error(`${CHANGED_OUTSIDE}: ${full}`);
       ownTouch(full);
       await rm(full, { force: true });
     });
-    writing.set(k, job);
-    void job.catch(() => {}).finally(() => { if (writing.get(k) === job) writing.delete(k); });
-    return job;
   });
   ipcMain.handle('importImage', async (_e, dir: string, entryId: string, view: ImageView, look?: string) => {
     // The view by its name in the app's language ("front" stays as it is in English, "ön" in Turkish).
@@ -715,54 +737,52 @@ function registerIpc(): void {
     return out;
   });
   ipcMain.handle('saveBook', async (_e, dir: string, book: BookSettings) => {
-    // Patch only "book" in the raw file, so every other key in world.json stays exactly as it was.
-    const path = join(dir, 'world.json');
-    const raw = JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>;
-    const next = Object.fromEntries(Object.entries({ ...(raw['book'] as BookSettings | undefined), ...book }).filter(([, v]) => v !== '' && v !== undefined && v !== null)) as BookSettings;
-    if (Object.keys(next).length) raw['book'] = next;
-    else delete raw['book'];
-    await writeOwn(path, JSON.stringify(raw, null, 2) + '\n');
+    let next: BookSettings = {};
+    await changeWorldFile(dir, (raw) => {
+      next = Object.fromEntries(Object.entries({ ...cleanBook(raw['book']), ...book }).filter(([, v]) => v !== '' && v !== undefined && v !== null)) as BookSettings;
+      if (Object.keys(next).length) raw['book'] = next;
+      else delete raw['book'];
+    });
     return next;
   });
   // How the book is written and drawn (World settings): world.json "writingStyle" and "artStyle"; empty removes them.
   ipcMain.handle('saveStyle', async (_e, dir: string, style: { writingStyle?: unknown; artStyle?: unknown }) => {
-    const path = join(dir, 'world.json');
-    const raw = JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>;
-    for (const k of ['writingStyle', 'artStyle'] as const) {
-      const v = typeof style?.[k] === 'string' ? (style[k] as string).trim() : '';
-      if (v) raw[k] = v;
-      else delete raw[k];
-    }
-    await writeOwn(path, JSON.stringify(raw, null, 2) + '\n');
-    return { ...(typeof raw['writingStyle'] === 'string' ? { writingStyle: raw['writingStyle'] } : {}), ...(typeof raw['artStyle'] === 'string' ? { artStyle: raw['artStyle'] } : {}) };
+    const next: { writingStyle?: string; artStyle?: string } = {};
+    await changeWorldFile(dir, (raw) => {
+      for (const k of ['writingStyle', 'artStyle'] as const) {
+        const v = typeof style?.[k] === 'string' ? (style[k] as string).trim() : '';
+        if (v) raw[k] = next[k] = v;
+        else delete raw[k];
+      }
+    });
+    return next;
   });
   // The book's own fields (World settings): world.json "fields", checked like a hand-written file; none removes the key.
   ipcMain.handle('saveFields', async (_e, dir: string, fields: unknown) => {
     const issues: string[] = [];
     const next = parseCustomFields(fields, issues);
     if (issues.length) throw new Error(said(issues[0]!));
-    const path = join(dir, 'world.json');
-    const raw = JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>;
-    if (next) raw['fields'] = next;
-    else delete raw['fields'];
-    await writeOwn(path, JSON.stringify(raw, null, 2) + '\n');
+    await changeWorldFile(dir, (raw) => {
+      if (next) raw['fields'] = next;
+      else delete raw['fields'];
+    });
     return next ?? {};
   });
   ipcMain.handle('saveCalendar', async (_e, dir: string, calendar: Calendar) => {
     const problems = calendarProblems(calendar);
     if (problems.length) throw new Error(said(problems[0]!));
     // Patch only "calendar" in the raw file, like saveBook; keys we don't edit (approxYears, ...) stay.
-    const path = join(dir, 'world.json');
-    const raw = JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>;
-    const next: Calendar = {
-      ...(raw['calendar'] as Calendar | undefined),
-      eras: calendar.eras.map(({ id, name, start, end, color }) => ({ id, name, start, ...(end !== undefined ? { end } : {}), ...(color ? { color } : {}) })),
-      defaultEra: calendar.defaultEra,
-    };
-    if (calendar.months?.length) next.months = calendar.months.map(({ name, days }) => ({ name, days }));
-    else delete next.months;
-    raw['calendar'] = next;
-    await writeOwn(path, JSON.stringify(raw, null, 2) + '\n');
+    let next: Calendar = calendar;
+    await changeWorldFile(dir, (raw) => {
+      next = {
+        ...(raw['calendar'] as Calendar | undefined),
+        eras: calendar.eras.map(({ id, name, start, end, color }) => ({ id, name, start, ...(end !== undefined ? { end } : {}), ...(color ? { color } : {}) })),
+        defaultEra: calendar.defaultEra,
+      };
+      if (calendar.months?.length) next.months = calendar.months.map(({ name, days }) => ({ name, days }));
+      else delete next.months;
+      raw['calendar'] = next;
+    });
     return next;
   });
   ipcMain.handle('saveCover', async (_e, dir: string, cover: WorldCoverSettings, pickedImage?: string) => {
@@ -777,12 +797,11 @@ function registerIpc(): void {
       await copyFile(pickedImage, inside(dir, next.image));
     }
     // Patch only "cover" in the raw file, like saveBook.
-    const path = join(dir, 'world.json');
-    const raw = JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>;
     const clean = cleanCover(next);
-    if (Object.keys(clean).length) raw['cover'] = clean;
-    else delete raw['cover'];
-    await writeOwn(path, JSON.stringify(raw, null, 2) + '\n');
+    await changeWorldFile(dir, (raw) => {
+      if (Object.keys(clean).length) raw['cover'] = clean;
+      else delete raw['cover'];
+    });
     return clean;
   });
   // A book as one file to send or keep, and opening one onto the shelf (share.ts).
@@ -907,10 +926,10 @@ function registerIpc(): void {
       await rm(inside(dir, g), { force: true });
     }
     // world.json read again now: a change saved while the pictures were copied (the book's name, its cover) stays.
-    const fresh = JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>;
-    if (next.length) fresh['maps'] = next;
-    else delete fresh['maps'];
-    await writeOwn(path, JSON.stringify(fresh, null, 2) + '\n');
+    await changeWorldFile(dir, (raw) => {
+      if (next.length) raw['maps'] = next;
+      else delete raw['maps'];
+    });
     return next;
   });
   ipcMain.handle('smokeResize', (_e, width: number, height: number) => {
@@ -988,7 +1007,15 @@ function registerIpc(): void {
 }
 
 /** Writes to a file still under way, per file. */
-const writing = new Map<string, Promise<void>>();
+const writing = new Map<string, Promise<unknown>>();
+/** One write per file at a time, in the order they came: two saves of one file never interleave. */
+function inTurn<T>(full: string, job: () => Promise<T>): Promise<T> {
+  const k = process.platform === 'win32' ? full.toLowerCase() : full;
+  const run = (writing.get(k) ?? Promise.resolve()).catch(() => {}).then(job);
+  writing.set(k, run);
+  void run.catch(() => {}).finally(() => { if (writing.get(k) === run) writing.delete(k); });
+  return run;
+}
 /** The start of the message of a write refused because the file changed outside the app (see writeChecked). */
 const CHANGED_OUTSIDE = 'CHANGED_OUTSIDE';
 
@@ -998,7 +1025,11 @@ const CHANGED_OUTSIDE = 'CHANGED_OUTSIDE';
  * It goes to a temporary file that is then moved into place, so a crash or a power cut never leaves half a file.
  */
 async function writeChecked(full: string, content: string, expect?: string | null): Promise<void> {
-  if (expect !== undefined) {
+  await mkdir(join(full, '..'), { recursive: true });
+  const tmp = `${full}.${process.pid}.tmp`;
+  // Asked last, just before the new content goes in: the less time between, the less can come in between.
+  const check = async (): Promise<void> => {
+    if (expect === undefined) return;
     let now: string | null;
     try {
       now = await readFile(full, 'utf8');
@@ -1008,12 +1039,11 @@ async function writeChecked(full: string, content: string, expect?: string | nul
     }
     // As the edit expected, already this content, or the app's own last write (a save of the same file just before).
     if (now !== expect && now !== content && !(now !== null && isOwnText(full, now))) throw new Error(`${CHANGED_OUTSIDE}: ${full}`);
-  }
-  await mkdir(join(full, '..'), { recursive: true });
-  ownWrite(full, content);
-  const tmp = `${full}.${process.pid}.tmp`;
+  };
   try {
     await writeFile(tmp, content, 'utf8');
+    await check();
+    ownWrite(full, content);
     await rename(tmp, full);
   } catch (e) {
     await rm(tmp, { force: true }).catch(() => {});
@@ -1021,6 +1051,8 @@ async function writeChecked(full: string, content: string, expect?: string | nul
     // full disk) is passed on: writing in place then would leave the file cut short.
     const code = (e as NodeJS.ErrnoException).code;
     if (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') throw e;
+    await check();
+    ownWrite(full, content);
     await writeFile(full, content, 'utf8');
   }
 }
@@ -1068,24 +1100,48 @@ async function createWindow(): Promise<void> {
   }
   win.setMenuBarVisibility(false);
   // Closing waits for the page to write what is still waiting to be saved. If something cannot be saved (a locked
-  // or read-only file), the window asks before it closes; a page that does not answer closes after a few seconds.
+  // or read-only file), or the page does not answer for a few seconds, the window asks before it closes.
   let closing = false;
+  let done = false;
+  let asks = 0;
   w.on('close', (e) => {
-    if (closing || SMOKE || w.webContents.isCrashed()) return;
+    if (done || SMOKE || w.webContents.isCrashed()) return;
     e.preventDefault();
+    // Asked to close a second time while the page is still writing: the first one goes on.
+    if (closing) return;
     closing = true;
+    const ask = ++asks;
     const finish = (ok: boolean) => {
       clearTimeout(timer);
       ipcMain.removeListener('flushed', onFlushed);
       if (w.isDestroyed()) return;
-      if (ok || dialog.showMessageBoxSync(w, { type: 'warning', buttons: [t('Close anyway'), t('Keep open')], defaultId: 1, cancelId: 1, title: 'Lore-Forge', message: t('Some changes could not be saved.'), detail: t('A file may be open in another program, or the folder may be read-only. Lore-Forge keeps trying while it stays open.') }) === 0) w.close();
-      else closing = false;
+      if (ok || dialog.showMessageBoxSync(w, { type: 'warning', buttons: [t('Close anyway'), t('Keep open')], defaultId: 1, cancelId: 1, title: 'Lore-Forge', message: t('Some changes could not be saved.'), detail: t('A file may be open in another program, or the folder may be read-only. Lore-Forge keeps trying while it stays open.') }) === 0) {
+        done = true;
+        w.close();
+      } else closing = false;
     };
-    const onFlushed = (ev: Electron.IpcMainEvent, ok: boolean) => { if (ev.sender === w.webContents) finish(ok); };
-    const timer = setTimeout(() => finish(true), 8000);
+    // The answer to this question, not a late one to a close that was called off.
+    const onFlushed = (ev: Electron.IpcMainEvent, to: number, ok: boolean) => { if (ev.sender === w.webContents && to === ask) finish(ok); };
+    const timer = setTimeout(() => finish(false), 8000);
     ipcMain.on('flushed', onFlushed);
-    w.webContents.send('flush-before-close');
+    w.webContents.send('flush-before-close', ask);
   });
+  // The page stopped working (out of memory, a graphics driver): the window would stay blank. Offer to open it again,
+  // with the book that was open; the title says whether one was.
+  if (!SMOKE) {
+    w.webContents.on('render-process-gone', (_e, d) => {
+      if (closing || d.reason === 'clean-exit' || w.isDestroyed()) return;
+      reopen = worldWatch && w.getTitle() !== 'Lore-Forge' ? worldWatch.dir : null;
+      void dialog.showMessageBox(w, {
+        type: 'error', buttons: [t('Open it again'), t('Close Lore-Forge')], defaultId: 0, cancelId: 1, title: 'Lore-Forge',
+        message: t('This window stopped working.'), detail: t('Your saved work is safe. At most, the last words you typed may be missing.'),
+      }).then(({ response }) => {
+        if (w.isDestroyed()) return;
+        if (response === 0) w.webContents.reload();
+        else w.close();
+      });
+    });
+  }
   // Right-click in a text field: spelling suggestions, Cut, Copy and Paste.
   attachSpelling(win);
   // Links in lore text open in the system browser, never inside the app.

@@ -8,6 +8,14 @@ export const APP: Readonly<Record<string, string>> = {
   'Redone: {field}': 'Yinelendi: {field}',
 
   // app.tsx: toasts
+  'Another program changed “{name}” just now, so it was not deleted. Look at it again first.': 'Başka bir program “{name}” dosyasını az önce değiştirdi, bu yüzden silinmedi. Önce yeniden bakın.',
+  'History has no copy of it.': 'Geçmişte bir kopyası yok.',
+  'Something new has its place now. The deleted one is in History.': 'Yerinde artık yeni bir şey var. Silinen, Geçmiş bölümünde duruyor.',
+  'Some changes could not be saved first, so nothing was exported. Try again in a moment.': 'Bazı değişiklikler önce kaydedilemedi, bu yüzden hiçbir şey dışa aktarılmadı. Birazdan yeniden deneyin.',
+  'Deleted “{name}”.': '“{name}” silindi.',
+  'Before “{name}” was deleted': '“{name}” silinmeden önce',
+  '“{name}” is back.': '“{name}” geri geldi.',
+  'Some changes could not be saved.': 'Bazı değişiklikler kaydedilemedi.',
   '{name} could not be deleted: {error}': '{name} silinemedi: {error}',
   'Updated {name}': 'Güncellendi: {name}',
   'Open': 'Aç',

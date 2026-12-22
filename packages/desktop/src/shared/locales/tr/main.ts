@@ -21,6 +21,11 @@ export const MAIN: Readonly<Record<string, string>> = {
   // The close prompt.
   'Close anyway': 'Yine de kapat',
   'Keep open': 'Açık bırak',
+  'Open it again': 'Yeniden aç',
+  'Close Lore-Forge': "Lore-Forge'u kapat",
+  'This window stopped working.': 'Bu pencere çalışmayı durdurdu.',
+  'Your saved work is safe. At most, the last words you typed may be missing.': 'Kaydedilen çalışmanız güvende. Eksikse en fazla son yazdığınız birkaç kelime eksiktir.',
+  'Lore-Forge could not tell how this text file was saved. Open it in a text editor, save it as UTF-8 and import it again.': 'Lore-Forge bu metin dosyasının nasıl kaydedildiğini anlayamadı. Dosyayı bir metin düzenleyicide açın, UTF-8 olarak kaydedin ve yeniden içe aktarın.',
   'Some changes could not be saved.': 'Bazı değişiklikler kaydedilemedi.',
   'A file may be open in another program, or the folder may be read-only. Lore-Forge keeps trying while it stays open.': 'Bir dosya başka bir programda açık olabilir ya da klasör salt okunur olabilir. Lore-Forge açık kaldığı sürece denemeyi sürdürür.',
 

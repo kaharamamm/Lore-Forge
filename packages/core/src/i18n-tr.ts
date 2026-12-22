@@ -798,6 +798,12 @@ const MAPS: Record<string, string> = {
   'The map "{0}" is set to show {1}, which is not a place (source: {2}).': '“{0}” haritası {1} kaydını gösterecek şekilde ayarlanmış, ama bu kayıt bir yer değil (kaynak: {2}).',
   'The map "{0}" is set to show "{1}", but no entry has that id or name (source: {2}).': '“{0}” haritası “{1}” kaydını gösterecek şekilde ayarlanmış, ama bu kimlikte ya da adda bir kayıt yok (kaynak: {2}).',
   '"{0}" should be from 0 to 100 (percent of the map).': '“{0}” 0 ile 100 arasında olmalı (haritanın yüzdesi).',
+  '"book" should be a group of book settings (title, author and so on). It was left out.':
+    '"book", kitap ayarlarından (başlık, yazar vb.) oluşan bir grup olmalı. Dışarıda bırakıldı.',
+  '"cover" should be a group of cover settings. It was left out.':
+    '"cover", kapak ayarlarından oluşan bir grup olmalı. Dışarıda bırakıldı.',
+  '"book.{0}" should be text. It was left out.':
+    '"book.{0}" metin olmalı. Dışarıda bırakıldı.',
   '"maps" should be a list of maps, each with an id, a name and a picture. The maps were left out.':
     '“maps” bir harita listesi olmalı; her haritanın bir kimliği, adı ve resmi olmalı. Haritalar dışarıda bırakıldı.',
   'Map {0} in "maps" needs a text "id", "name" and "image". It was left out.': '“maps” içindeki {0}. haritanın metin olarak “id”, “name” ve “image” alanları olmalı. Bu harita dışarıda bırakıldı.',

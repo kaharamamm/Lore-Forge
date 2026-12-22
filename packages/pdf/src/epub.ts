@@ -30,7 +30,7 @@ const IMAGE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'imag
 const esc = (s: string): string => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Text with **bold** and *italic*, its line breaks kept. */
-const inline = (s: string): string => s.split('\n').map((line) => inlineRuns(line).map((r) => (r.bold ? `<strong>${esc(r.text)}</strong>` : r.italic ? `<em>${esc(r.text)}</em>` : esc(r.text))).join('')).join('<br/>');
+const inline = (s: string): string => s.split('\n').map((line) => inlineRuns(line).map((r) => { const s = r.italic ? `<em>${esc(r.text)}</em>` : esc(r.text); return r.bold ? `<strong>${s}</strong>` : s; }).join('')).join('<br/>');
 
 const xhtml = (lang: string, title: string, body: string, css = '../style.css'): string => `<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE html>

@@ -65,7 +65,8 @@ export function bookSite(world: World, codex: Doc, story: Doc | undefined, opts:
       at = m.end;
     }
     out += esc(r.text.slice(at));
-    return r.bold ? `<strong>${out}</strong>` : r.italic ? `<em>${out}</em>` : out;
+    const slanted = r.italic ? `<em>${out}</em>` : out;
+    return r.bold ? `<strong>${slanted}</strong>` : slanted;
   }).join('')).join('<br>');
 
   const map = (file: string, caption: string, pins: MapMark[], page: string): string => {

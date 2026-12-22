@@ -19,6 +19,8 @@ export interface ShelfSources {
   hideSample: boolean;
   /** The folder has a world.json. */
   exists: (dir: string) => boolean;
+  /** The folder cannot be reached right now, as opposed to deleted: its drive or network place is not there. */
+  away?: (dir: string) => boolean;
   /** id and name from the folder's world.json, or null when it cannot be read. */
   info: (dir: string) => WorldInfo | null;
   /** Absolute, normalised path (path.resolve). */
@@ -42,16 +44,21 @@ export function otherInstallSample(dir: string, ownResources: string | null): bo
  * once, and only one Camelamamm, the running app's own sample (with the current pictures), never a copy of the
  * sample left by another install or an older version (same id and name). Copies made with Duplicate get a new
  * id, so they stay. The sample is left out when "Show sample world" is off.
- * `recents` is the recent list to keep: folders that still exist, without other installs' samples.
+ * `recents` is the recent list to keep: folders that still exist, without other installs' samples. A book whose drive
+ * is not connected is off the shelf for now but stays in the list, so it is back when the drive is.
  */
 export function planShelf(src: ShelfSources): { shelf: string[]; recents: string[] } {
   const seen = new Set<string>();
   const recents: string[] = [];
+  const present: string[] = [];
   for (const d of src.recents) {
     const r = src.resolve(d);
-    if (seen.has(r) || !src.exists(r) || otherInstallSample(r, src.ownResources)) continue;
+    if (seen.has(r) || otherInstallSample(r, src.ownResources)) continue;
+    const here = src.exists(r);
+    if (!here && !src.away?.(r)) continue;
     seen.add(r);
     recents.push(d);
+    if (here) present.push(d);
   }
   const sample = src.sample ? src.resolve(src.sample) : null;
   const sampleInfo = sample ? src.info(sample) : null;
@@ -63,7 +70,7 @@ export function planShelf(src: ShelfSources): { shelf: string[]; recents: string
   };
   const shelf: string[] = [];
   const listed = new Set<string>();
-  for (const d of [...recents, ...src.inRoot, ...(sample ? [sample] : [])]) {
+  for (const d of [...present, ...src.inRoot, ...(sample ? [sample] : [])]) {
     const r = src.resolve(d);
     if (listed.has(r)) continue;
     listed.add(r);

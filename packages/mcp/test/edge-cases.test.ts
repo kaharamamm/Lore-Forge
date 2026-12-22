@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { loadWorld } from '@lore-forge/core/node';
+import { createWorld, loadWorld } from '@lore-forge/core/node';
+import { exportBook } from '../src/books.ts';
 import { createServer } from '../src/server.ts';
 import { connectToml, tomlConnected } from '../src/clients.ts';
 
@@ -148,4 +149,17 @@ test('Codex settings: every way of writing the lore-forge table is replaced, not
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('an export into a folder with a dot in its name goes inside it', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lore-edge-'));
+  const dir = join(root, 'dots');
+  await createWorld(dir, 'Dots');
+  mkdirSync(join(root, 'v1.2'));
+  const r = await exportBook(dir, { kind: 'story-book', format: 'epub', output: join(root, 'v1.2') });
+  assert.equal(r['file'], join(root, 'v1.2', 'dots-book.epub'));
+  assert.ok(existsSync(r['file'] as string));
+  const next = await exportBook(dir, { kind: 'story-book', format: 'epub', output: `${join(root, 'v1.3')}/` });
+  assert.equal(next['file'], join(root, 'v1.3', 'dots-book.epub'), 'a folder that is not there yet');
+  await rm(root, { recursive: true });
 });

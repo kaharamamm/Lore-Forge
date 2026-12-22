@@ -27,9 +27,19 @@ export async function readWorldFiles(dir: string): Promise<WorldFile[]> {
     } catch {
       continue;
     }
-    for (const n of names.filter((x) => x.endsWith('.md'))) {
+    // Hidden files are not the book's (macOS leaves a "._name.md" next to each file on a USB drive).
+    for (const n of names.filter((x) => x.endsWith('.md') && !x.split(/[\\/]/).some((part) => part.startsWith('.')))) {
       const full = join(dir, folder, n);
-      files.push({ path: relative(dir, full).split(sep).join('/'), content: await readFile(full, 'utf8') });
+      let content: string;
+      try {
+        content = await readFile(full, 'utf8');
+      } catch (e) {
+        // A folder named like a file, or a file gone since the folder was listed. Any other failure is passed on: a
+        // file that cannot be read now (locked) must not look like one that was deleted.
+        if (['EISDIR', 'ENOENT'].includes((e as NodeJS.ErrnoException).code ?? '')) continue;
+        throw e;
+      }
+      files.push({ path: relative(dir, full).split(sep).join('/'), content });
     }
   }
   return files;
@@ -256,9 +266,21 @@ export async function renameModel(dir: string, file: string, name: string): Prom
   const ext = extname(old).toLowerCase();
   const wanted = modelFileName(name, ext);
   if (wanted === old) return file;
-  const next = freeName(join(dir, ...parts), wanted.slice(0, -ext.length), ext);
+  // "cube" to "Cube": where the disk does not mind capitals, the name in the way is the model itself.
+  const itself = wanted.toLowerCase() === old.toLowerCase() && (await sameFile(from, join(dir, ...parts, wanted)));
+  const next = itself ? wanted : freeName(join(dir, ...parts), wanted.slice(0, -ext.length), ext);
   await rename(from, join(dir, ...parts, next));
   return `${parts.join('/')}/${next}`;
+}
+
+/** Both paths lead to one file. */
+async function sameFile(a: string, b: string): Promise<boolean> {
+  try {
+    const [x, y] = await Promise.all([stat(a, { bigint: true }), stat(b, { bigint: true })]);
+    return x.ino === y.ino && x.dev === y.dev;
+  } catch {
+    return false;
+  }
 }
 
 /** Delete a model file. */

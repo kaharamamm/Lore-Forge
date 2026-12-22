@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { artBrief, bookChapters, bookSite, LORE_AND_LEGENDS, mapPrompt, resolveLinks, storyBook, toMarkdown, worldCodex, WorldIndex } from '@lore-forge/core';
+import { artBrief, bookChapters, bookSite, isMarkdownCopy, LORE_AND_LEGENDS, mapPrompt, resolveLinks, storyBook, toMarkdown, worldCodex, WorldIndex } from '@lore-forge/core';
 import { loadWorld } from '@lore-forge/core/node';
+import { CORE_TR } from '../src/i18n-tr.ts';
 import { world } from './helpers.ts';
 
 /** The test world that breaks canon on purpose (every rule fires once); see its README. Not on the app's shelf. */
@@ -157,4 +158,10 @@ test('a book as a website: the World page with names linked and map pins linked,
   assert.match(story!, /<a href="index.html#entry-nur">Nur<\/a> walked to <a href="index.html#entry-qarim">Qarim<\/a> at dawn\./);
   assert.match(story!, /<nav class="pages"><a href="index.html">World<\/a><a href="story.html" aria-current="page">Story<\/a><\/nav>/);
   assert.deepEqual(site.files, ['images/qarim/establishing.png', 'maps/coast.png']);
+});
+
+test('a Markdown copy is known by its first line in every language of the app', async () => {
+  const w = await loadWorld(camelamamm);
+  for (const doc of [storyBook(w), worldCodex(w)]) for (const t of [undefined, (s: string) => CORE_TR[s] ?? s]) assert.ok(isMarkdownCopy(toMarkdown(doc, undefined, t)));
+  assert.ok(!isMarkdownCopy('# Mine'));
 });

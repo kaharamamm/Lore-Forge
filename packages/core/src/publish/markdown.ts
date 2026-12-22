@@ -11,6 +11,11 @@ const slug = (s: string): string => s.toLowerCase().normalize('NFKD').replace(/[
 /** A path as a Markdown link target: spaces, "#", "?", brackets and "%" escaped, so "#x.png" is a file, not an anchor. */
 const linkPath = (path: string): string => path.replace(/[%\s#?()<>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
 
+/** A file toMarkdown wrote, in any of the app's languages, by its first line (i18n-tr.ts has the Turkish one). */
+export function isMarkdownCopy(text: string): boolean {
+  return /^<!-- Lore-Forge (?:(?:World Codex|Story Book); same content as the PDF\.|(?:Dünya Kodeksi|Hikâye Kitabı); PDF ile aynı içerik\.) -->/.test(text);
+}
+
 export function toMarkdown(doc: Doc, imageHref: (file: string) => string = (f) => f, t: (text: string) => string = (s) => s): string {
   const out: string[] = [];
   const headings = doc.blocks.filter((b): b is Extract<Block, { kind: 'heading' }> => b.kind === 'heading' && !!b.toc);

@@ -141,3 +141,28 @@ test('a new world from a template: its calendar, writing and picture style and f
   await assert.rejects(createWorld(join(root, 'bad2'), 'Bad', { fields: { item: [{ key: 'size', name: 'Size', kind: 'choice' }] } }), /needs its "choices"/);
   assert.equal(existsSync(join(root, 'bad')) || existsSync(join(root, 'bad2')), false, 'nothing is written for a refused start');
 });
+
+test('a folder named like a file and the hidden copies macOS leaves do not stop or fill a book', async () => {
+  const dir = await tmp();
+  await createWorld(dir, 'Odd files');
+  await mkdir(join(dir, 'story', 'drafts.md'), { recursive: true });
+  await mkdir(join(dir, 'story', '.obsidian'), { recursive: true });
+  await writeFile(join(dir, 'story', '01-one.md'), '---\ntitle: One\norder: 1\n---\nText.\n');
+  await writeFile(join(dir, 'story', '._01-one.md'), '\0\0Mac OS X');
+  await writeFile(join(dir, 'story', '.obsidian', 'note.md'), 'Not a chapter.');
+  const w = await loadWorld(dir);
+  assert.deepEqual(w.story?.map((c) => c.title), ['One']);
+  assert.deepEqual(w.issues, []);
+});
+
+test('a model can be renamed by its capitals alone', async () => {
+  const root = await tmp();
+  const dir = join(root, 'models-book');
+  await createWorld(dir, 'Models');
+  const glb = join(root, 'cube.glb');
+  await writeFile(glb, Buffer.concat([Buffer.from('glTF'), Buffer.alloc(16)]));
+  const file = await importModel(dir, 'char-a', glb);
+  const renamed = await renameModel(dir, file, 'Cube');
+  assert.equal(renamed.split('/').pop(), 'Cube.glb');
+  assert.deepEqual((await listModels(dir, 'char-a')).map((m) => m.name), ['Cube']);
+});

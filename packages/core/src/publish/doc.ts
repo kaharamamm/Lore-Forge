@@ -140,30 +140,40 @@ export interface Doc {
   author?: string;
 }
 
+const TURKISH_LETTER = /[ğĞıİşŞ]/;
 /**
- * The language a text is written in, as far as the exports need it: "tr" when the letters only Turkish uses (ğ, ı,
- * ş, İ) are common enough, else "en".
+ * The language a text is written in, as far as the exports and the voices need it: "tr" when enough of its words have
+ * a letter only Turkish uses (ğ, ı, ş, İ), else "en". Words with a capital are left out, since they may be names: an
+ * English story whose hero is called Ayşe stays English. A text too short for that is Turkish when an ordinary word
+ * says so, or several different words of any kind do.
  */
 export function textLanguage(text: string): 'tr' | 'en' {
-  const letters = text.match(/\p{L}/gu)?.length ?? 0;
-  const turkish = text.match(/[ğĞıİşŞ]/g)?.length ?? 0;
-  return letters && turkish / letters > 0.005 ? 'tr' : 'en';
+  const words = text.match(/\p{L}+/gu) ?? [];
+  const plain = words.filter((w) => /^\p{Ll}/u.test(w));
+  const turkish = plain.filter((w) => TURKISH_LETTER.test(w)).length;
+  if (plain.length >= 8) return turkish / plain.length > 0.05 ? 'tr' : 'en';
+  return turkish > 0 || new Set(words.filter((w) => TURKISH_LETTER.test(w))).size >= 3 ? 'tr' : 'en';
 }
 
 export interface InlineRun { text: string; bold: boolean; italic: boolean }
 
-/** Splits **bold**, *italic* and _italic_ spans. */
+/** Splits **bold**, *italic*, _italic_ and ***bold italic*** (also **_so_** and _**so**_) spans. */
 export function inlineRuns(line: string): InlineRun[] {
   return line
-    .split(/(\*\*[^*\n]+\*\*|\*[^*\s][^*\n]*\*|_[^_\s][^_\n]*_)/)
-    .filter((s) => s !== '')
-    .map((s) =>
-      s.startsWith('**') && s.endsWith('**') && s.length > 4
-        ? { text: s.slice(2, -2), bold: true, italic: false }
-        : (s.startsWith('*') && s.endsWith('*')) || (s.startsWith('_') && s.endsWith('_'))
-          ? { text: s.slice(1, -1), bold: false, italic: true }
-          : { text: s, bold: false, italic: false },
-    );
+    .split(/(\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|\*[^*\s][^*\n]*\*|_[^_\s][^_\n]*_)/)
+    // The marked spans are the odd parts; the text between them stays as it is written.
+    .map((s, i): InlineRun => {
+      const run: InlineRun = { text: s, bold: false, italic: false };
+      while (i % 2) {
+        const mark = /^(\*\*|\*|_)[^\n]+\1$/.exec(run.text)?.[1];
+        if (!mark || run.text.length <= 2 * mark.length || (mark === '**' ? run.bold : run.italic)) break;
+        run.text = run.text.slice(mark.length, -mark.length);
+        if (mark === '**') run.bold = true;
+        else run.italic = true;
+      }
+      return run;
+    })
+    .filter((r) => r.text !== '');
 }
 
 /** Split blocks into page-like sheets for an on-screen preview: a new sheet at every `newPage` heading, front-matter page and contents. */

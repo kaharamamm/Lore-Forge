@@ -5,7 +5,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
-import { docxMarkdown, readManuscript } from '../src/main/manuscript.ts';
+import { decodeText, docxMarkdown, readManuscript } from '../src/main/manuscript.ts';
 
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 // A Turkish Word: the style ids are "KonuBal" and "Balk1", the names stay "Title" and "heading 1". "Bolum" is a style
@@ -59,4 +59,46 @@ test('reading a manuscript: Word, Markdown and text become chapters; other files
   await assert.rejects(readManuscript(join(dir, 'book.pdf')), /imports Word/);
   await writeFile(join(dir, 'fake.docx'), 'plain text');
   await assert.rejects(readManuscript(join(dir, 'fake.docx')), /not a Word file/);
+});
+
+test('a text file is read however it was saved: UTF-8, UTF-16 or the older Windows way', () => {
+  const words = 'Bölüm 1\r\n\r\nAyşe ışığı gördü; “güneş” çok sıcaktı… İğne, Şule.';
+  const utf16 = Buffer.from(words, 'utf16le');
+  const bytes: Record<string, number> = { 'ş': 0xfe, 'ı': 0xfd, 'ğ': 0xf0, 'İ': 0xdd, 'Ş': 0xde, '“': 0x93, '”': 0x94, '…': 0x85 };
+  const windows = Buffer.from([...words].map((c) => bytes[c] ?? c.charCodeAt(0)));
+  assert.equal(decodeText(Buffer.from(words)), words);
+  assert.equal(decodeText(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(words)])), words, 'UTF-8 with its mark');
+  assert.equal(decodeText(Buffer.concat([Buffer.from([0xff, 0xfe]), utf16])), words);
+  assert.equal(decodeText(Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from(utf16).swap16()])), words, 'the other byte order');
+  assert.equal(decodeText(utf16), words, 'UTF-16 without its mark');
+  assert.equal(decodeText(Buffer.from('Işığı', 'utf16le')), 'Işığı', 'and with hardly a plain letter');
+  assert.equal(decodeText(windows), words);
+  assert.equal(decodeText(Buffer.from([0x63, 0x61, 0x66, 0xe9])), 'café');
+  assert.equal(decodeText(Buffer.from([0xdc, 0xe7, 0x20, 0xfd, 0xfe, 0xfd, 0x6b, 0x2e])), 'Üç ışık.');
+  assert.equal(decodeText(Buffer.from([0xdc, 0xe7, 0x20, 0xfd, 0xfe, 0xfd, 0x6b, 0x2e, 0x20, 0x52, 0x65, 0x6e, 0xe9, 0x2e])), 'Üç ışık. René.');
+  assert.equal(decodeText(Buffer.alloc(0)), '');
+  // One damaged byte in a UTF-8 file does not turn every other letter wrong.
+  assert.match(decodeText(Buffer.concat([Buffer.from(words), Buffer.from([0xff])])), /Ayşe ışığı gördü/);
+  // Russian saved the older way: refused, not taken in as "Ïðèâåò".
+  assert.throws(() => decodeText(Buffer.from([0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2, 0x2c, 0x20, 0xec, 0xe8, 0xf0])), /UTF-8/);
+});
+
+test('Word: moved text and text boxes come in once, and a non-breaking hyphen stays', () => {
+  const body = (xml: string) => docxMarkdown(docx({ 'word/document.xml': `<w:document ${W}><w:body>${xml}</w:body></w:document>` }));
+  assert.equal(body(para('<w:r><w:t>well</w:t><w:noBreakHyphen/><w:t>known</w:t></w:r>')), 'well-known');
+  assert.equal(body(
+    para(`<w:moveFrom w:id="1">${run('Moved line')}</w:moveFrom>`) + para(run('Middle.')) + para(`<w:moveTo w:id="2">${run('Moved line')}</w:moveTo>`),
+  ), 'Middle.\n\nMoved line');
+  const box = `<w:txbxContent>${para(run('In the box'))}${para(run('Second line'))}</w:txbxContent>`;
+  assert.equal(body(para(
+    run('Before. ') + `<w:r><mc:AlternateContent><mc:Choice Requires="wps">${box}</mc:Choice><mc:Fallback><w:pict>${box}</w:pict></mc:Fallback></mc:AlternateContent></w:r>` + run('After.'),
+  ) + para(run('Next.'))), 'Before. After.\n\nIn the box\n\nSecond line\n\nNext.');
+  // Two boxes on one paragraph keep their order; one inside another comes after its line.
+  const small = (inner: string) => `<w:r><w:pict><w:txbxContent>${inner}</w:txbxContent></w:pict></w:r>`;
+  assert.equal(body(para(small(para(run('One'))) + small(para(run('Two'))) + run('Host.'))), 'Host.\n\nOne\n\nTwo');
+  assert.equal(body(para(small(para(run('Outer') + small(para(run('Inner'))))) + run('Host.'))), 'Host.\n\nOuter\n\nInner');
+  // Words only the copy for old programs has are kept.
+  assert.equal(body(para(`<w:r><mc:AlternateContent><mc:Choice Requires="wps"><a:t>Caption</a:t></mc:Choice><mc:Fallback><w:pict><w:txbxContent>${para(run('Caption'))}</w:txbxContent></w:pict></mc:Fallback></mc:AlternateContent></w:r>` + run('Host.')) + para(run('After.'))), 'Host.\n\nCaption\n\nAfter.');
+  // An empty copy for old programs does not swallow what follows it.
+  assert.equal(body(para('<w:r><mc:AlternateContent><mc:Fallback/></mc:AlternateContent></w:r>' + run('A.')) + para(run('B.')) + para(`<w:r><mc:AlternateContent><mc:Fallback>${run('x')}</mc:Fallback></mc:AlternateContent></w:r>` + run('C.'))), 'A.\n\nB.\n\nxC.');
 });

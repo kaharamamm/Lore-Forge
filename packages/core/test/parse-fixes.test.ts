@@ -113,3 +113,18 @@ test('bugs 14, 15, 22: unusable world.json values are reported and do not break 
   const w = parseWorld([{ path: 'world.json', content: JSON.stringify({ ...manifest, rules: { 'after-death': 'Off' } }) }]);
   assert.deepEqual(w.issues.map((i) => i.file), ['world.json']);
 });
+
+test('book settings written by hand: a number is text, and what is not book settings is left out with a note', () => {
+  const read = (extra: object) => {
+    const { manifest: m, issues } = parseManifest(JSON.stringify({ ...manifest, ...extra }));
+    assert.ok(m);
+    return { m, issues: issues.length };
+  };
+  const { m, issues } = read({ book: { title: 1984, author: 42, publisher: ['x'], dedication: null, bodySize: 11 } });
+  assert.deepEqual(m.book, { title: '1984', author: '42', bodySize: 11 });
+  assert.equal(issues, 1, 'only the list is worth a note');
+  const text = read({ book: 'My book', cover: 'red' });
+  assert.equal(text.m.book, undefined);
+  assert.equal(text.m.cover, undefined);
+  assert.equal(text.issues, 2);
+});

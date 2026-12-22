@@ -2,6 +2,29 @@
 
 All notable changes to Lore-Forge are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Undo after deleting.** Deleting an entry or a chapter shows a note with **Undo**, which puts it back as it was, with the warnings you had marked as intended for it.
+
+### Fixed
+
+- Closing Lore-Forge, or going back to the library, right after another program (an AI app, a text editor) changed the same chapter or entry could lose the last words you typed. Both changes are now kept. If the page does not answer in time, Lore-Forge asks before it closes.
+- **Replace all** no longer undoes what another program changed in a chapter a moment before.
+- Saving a PDF no longer writes over a Markdown file of your own that has the same name. The PDF's Markdown copy then gets a number: "novel 2.md".
+- An export stops with a note when your last changes could not be saved, instead of quietly making an older version of the book.
+- **Import a manuscript** reads text files saved as UTF-16 or the older Windows way (Turkish and Western European), which came in with wrong letters. From Word, moved text and text boxes come in once instead of twice, and non-breaking hyphens stay.
+- Text that is bold and italic at once is both in the PDF, the Word file, the e-book, the website and the preview, without a stray star.
+- An English book whose hero has a Turkish name (Ayşe, Işık) is no longer taken for a Turkish one, with Turkish capitals and hyphens.
+- A folder whose name ends in ".md", or the hidden files macOS leaves on a USB drive, no longer stop a book from opening or show up as chapters.
+- A book on a drive that is not connected comes back to the shelf when the drive does.
+- Settings and the list of recent books are kept in two copies, so a damaged file no longer resets them.
+- If the window stops working, Lore-Forge offers to open it again with your book.
+- A 3D model can be renamed by its capitals alone ("cube" to "Cube").
+- A number as the book's title or author in `world.json` no longer stops the export.
+- AI apps can export into a folder with a dot in its name.
+
 ## [1.3.1] - 2026-12-21
 
 ### Changed

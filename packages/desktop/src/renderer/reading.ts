@@ -2,7 +2,10 @@
  * Reading a chapter aloud with the computer's own voices (the system's speech, which works without the internet):
  * what is said for each sentence, and which voice fits the text.
  */
-import { sentences } from '@lore-forge/core';
+import { sentences, textLanguage } from '@lore-forge/core';
+
+/** The language a text is most likely in, for a voice: the same guess the exports use. */
+export { textLanguage };
 
 /** One sentence to read: where it is in the chapter, and what is said. */
 export interface ReadPart {
@@ -45,14 +48,6 @@ export function readRange(body: string, selStart: number, selEnd: number): { fro
   if (selStart <= 0 || selStart >= body.length) return { from: 0, to: body.length };
   const s = sentences(body).find((x) => x.start + x.text.length >= selStart);
   return { from: s ? Math.min(s.start, selStart) : selStart, to: body.length };
-}
-
-/** The language a text is most likely in, for a voice: Turkish when its letters say so (ğ, ş, ı), else English. */
-export function textLanguage(text: string): 'tr' | 'en' {
-  const letters = text.match(/\p{L}/gu)?.length ?? 0;
-  const turkish = text.match(/[ğşıİĞŞ]/g)?.length ?? 0;
-  // A Turkish name or two in English prose is not enough: Turkish prose has these letters in most sentences.
-  return turkish >= 3 && turkish / letters > 0.01 ? 'tr' : 'en';
 }
 
 /**

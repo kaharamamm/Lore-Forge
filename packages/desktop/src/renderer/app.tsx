@@ -29,6 +29,7 @@ import { lower, t, tm, useLanguage } from './i18n.tsx';
 import { transition } from './motion.ts';
 import { sameWarnings, useEvent, useSame, useSettledWorld } from './hooks.ts';
 import { mergeLive, type LiveMerge } from './merge.ts';
+import { settleClashes, SETTLE_MS } from './settle.ts';
 import { caretAfter, EMPTY_HISTORY, getPath, record, redo, undo, type EntryHistory } from './undo.ts';
 import { SHOW_IMAGES } from './components/images.tsx';
 import { SHOW_LOOK } from './components/looks.tsx';
@@ -51,6 +52,8 @@ type View = 'home' | 'editor' | 'timeline' | 'relations' | 'story' | 'map';
 const SAVE_DELAY_MS = 400;
 /** A save that failed (a locked or read-only file) is tried again after this. */
 const SAVE_RETRY_MS = 3000;
+/** How the main process refuses to write over (or delete) a version another program saved meanwhile (api.ts). */
+const CHANGED_OUTSIDE = /CHANGED_OUTSIDE/;
 /** Story analysis waits this long after the last keystroke in a chapter. */
 const STORY_DELAY_MS = 300;
 /** Pause in typing in an entry after which the story analysis runs again. */
@@ -2776,8 +2779,11 @@ export function App() {
   /** One write, after any earlier write of the same file: two saves of one file never overlap. */
   const run = (key: string, path: string | undefined, write: () => Promise<void>): Promise<void> => {
     if (path) writingPath.current.set(key, path);
-    const p = (inFlight.current.get(key) ?? Promise.resolve()).then(write).finally(() => {
-      writes.current++;
+    const p = (inFlight.current.get(key) ?? Promise.resolve()).then(write).then(() => { writes.current++; }, (e) => {
+      // A refused write changed nothing: files being read right now are still as they were read (open).
+      if (!CHANGED_OUTSIDE.test((e as Error).message)) writes.current++;
+      throw e;
+    }).finally(() => {
       if (inFlight.current.get(key) === settled) {
         inFlight.current.delete(key);
         writingPath.current.delete(key);
@@ -2793,6 +2799,29 @@ export function App() {
    * the result says so: false while anything could not be saved.
    */
   const flush = async (key?: string): Promise<boolean> => {
+    if (key) return writeWaiting(key);
+    const end = performance.now() + SETTLE_MS;
+    for (;;) {
+      if (!(await writeWaiting())) return false;
+      // Refused because the file changed outside the app: only done once each edit is merged and written.
+      const settled = await settleClashes({
+        clashed: clashed.current,
+        merge: async (paths) => { const d = dirRef.current; return !d || !!(await open(d, paths)); },
+        write: () => writeWaiting(),
+        wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+        now: () => performance.now(),
+      }, end - performance.now());
+      // Typed while this was writing, or put back by a save a timer started: written too before this counts as done.
+      if (settled && !pending.current.size && !inFlight.current.size) return true;
+      if (!settled || performance.now() >= end) {
+        setSave({ kind: 'failed', message: t('Some changes could not be saved.') });
+        return false;
+      }
+    }
+  };
+  /** Edits whose save was refused because the file changed outside the app (key -> path), until they are merged. */
+  const clashed = useRef(new Map<string, string>());
+  const writeWaiting = async (key?: string): Promise<boolean> => {
     const keys = key ? [key] : [...pending.current.keys()];
     let failure: Error | null = null;
     for (const k of keys) {
@@ -2804,15 +2833,18 @@ export function App() {
       pendingPath.current.delete(k);
       try {
         await run(k, path, w);
+        clashed.current.delete(k);
       } catch (e) {
         // The file changed outside the app after this edit started: keep the edit, read the file and merge (open),
         // which writes the merged result.
-        if (/CHANGED_OUTSIDE/.test((e as Error).message) && path && dirRef.current) {
+        if (CHANGED_OUTSIDE.test((e as Error).message) && path && dirRef.current) {
           if (!pending.current.has(k)) {
             pending.current.set(k, w);
             pendingPath.current.set(k, path);
+            timers.current.set(k, setTimeout(() => void flush(k), SAVE_RETRY_MS));
           }
-          void open(dirRef.current, [path]);
+          clashed.current.set(k, path);
+          if (key) void open(dirRef.current, [path]);
           continue;
         }
         failure = e as Error;
@@ -2996,35 +3028,51 @@ export function App() {
 
   /** Deletes ask first (ConfirmDialog); this is what the dialog's button does. */
   const [doomed, setDoomed] = useState<{ kind: 'entry'; entry: Entry } | { kind: 'chapter'; file: string } | null>(null);
-  const deleteEntry = async (entry: Entry): Promise<void> => {
-    const world = worldRef.current;
-    const dir = dirRef.current;
-    if (!world || !dir) return;
-    clearTimeout(timers.current.get(entry.id));
-    pending.current.delete(entry.id);
-    pendingPath.current.delete(entry.id);
-    const path = world.files[entry.id];
-    const files = { ...world.files };
-    delete files[entry.id];
-    setWorld({ ...world, entries: world.entries.filter((e) => e.id !== entry.id), files });
-    setSelectedId(null);
-    // Its intended marks go with it: an entry made later with the same id starts without them.
-    const marks = world.intended.filter((m) => !m.warningId.split(':').includes(entry.id));
-    if (marks.length !== world.intended.length) setIntended(marks);
-    if (path) {
-      try {
-        await window.lore.deleteFile(dir, path);
-        known.current.delete(path);
-      } catch (e) {
-        // Still on disk: show it again rather than hide it until the next reload.
-        const now = worldRef.current;
-        if (now && dirRef.current === dir && !now.entries.some((x) => x.id === entry.id)) {
-          const back = { ...now.files, [entry.id]: path };
-          setWorld({ ...now, entries: [...now.entries, entry].sort((a, b) => (back[a.id] ?? '').localeCompare(back[b.id] ?? '')), files: back });
-        }
-        toasts.push({ tone: 'error', text: t('{name} could not be deleted: {error}', { name: entry.name, error: (e as Error).message }) });
+  /** Deletes a file of the book: the view changes only once it is gone, so one that cannot be deleted stays in it. */
+  const removeFile = async (d: string, key: string, path: string, name: string, was: string | undefined): Promise<void> => {
+    try {
+      await window.lore.deleteFile(d, path, was);
+    } catch (e) {
+      if (CHANGED_OUTSIDE.test((e as Error).message)) {
+        void open(d, [path]);
+        throw new Error(t('Another program changed “{name}” just now, so it was not deleted. Look at it again first.', { name }));
       }
+      throw new Error(t('{name} could not be deleted: {error}', { name, error: (e as Error).message.replace(/^Error invoking remote method '\w+': (Error: )?/, '') }));
     }
+    // Another book opened meanwhile: what waits under this name now is that book's.
+    if (dirRef.current !== d) return;
+    clearTimeout(timers.current.get(key));
+    pending.current.delete(key);
+    pendingPath.current.delete(key);
+    known.current.delete(path);
+  };
+  const deleteWords = (name: string, path: string | undefined, shown: () => void): ChangeWords => ({ label: t('Before “{name}” was deleted', { name }), undone: t('“{name}” is back.', { name }), shown, ...(path ? { place: path } : {}) });
+  const deleteEntry = (entry: Entry): Promise<void> => {
+    let unmarked: World['intended'] = [];
+    const back = (): void => {
+      setSelectedId(entry.id);
+      // Only its own marks come back: others may have been made since.
+      const marks = worldRef.current?.intended ?? [];
+      const missing = unmarked.filter((m) => !marks.some((x) => x.warningId === m.warningId));
+      if (missing.length) setIntended([...marks, ...missing]);
+    };
+    return changeMany(deleteWords(entry.name, worldRef.current?.files[entry.id], back), async (was) => {
+      const d = dirRef.current;
+      const path = worldRef.current?.files[entry.id];
+      if (d && path) await removeFile(d, entry.id, path, entry.name, was.get(path));
+      const world = worldRef.current;
+      if (!world || dirRef.current !== d) return { paths: [], done: '' };
+      const files = { ...world.files };
+      delete files[entry.id];
+      // Its intended marks go with it: an entry made later with the same id starts without them.
+      const its = (m: World['intended'][number]): boolean => m.warningId.split(':').includes(entry.id);
+      unmarked = world.intended.filter(its);
+      const marks = world.intended.filter((m) => !its(m));
+      setWorld({ ...world, entries: world.entries.filter((e) => e.id !== entry.id), files, intended: marks });
+      if (unmarked.length) schedule(INTENDED_FILE, writer(d!, INTENDED_FILE, serializeIntended(marks)), INTENDED_FILE);
+      setSelectedId(null);
+      return { paths: path ? [path] : [], done: t('Deleted “{name}”.', { name: entry.name }) };
+    });
   };
 
   const setIntended = (intended: World['intended']): void => {
@@ -3051,28 +3099,45 @@ export function App() {
   };
 
   /** What a change to many files says: its history label, the note after Undo, and what else Undo puts back. */
-  type ChangeWords = { label: string; undone: string; after?: () => void };
+  type ChangeWords = {
+    label: string; undone: string; after?: () => void;
+    /** Once the files are back in view. */
+    shown?: () => void;
+    /** The deleted file: Undo leaves alone something new that has taken its name since. */
+    place?: string;
+  };
   /**
-   * A change Lore-Forge makes to many files at once (a rename everywhere, a Replace all): the book is kept in its
+   * A change worth a way back (a rename everywhere, a Replace all, a deleted entry or chapter): the book is kept in its
    * history first, the files are written at once, and a note offers Undo, which puts those files back as they were.
    */
-  const changeMany = async (words: ChangeWords, change: () => Promise<{ paths: string[]; done: string }>): Promise<void> => {
+  const changeMany = async (words: ChangeWords, change: (was: ReadonlyMap<string, string>) => Promise<{ paths: string[]; done: string }>): Promise<void> => {
     const d = dirRef.current;
     if (!d) return;
     if (!(await flush())) throw new Error(t('Some changes could not be saved first, so nothing was changed. Try again in a moment.'));
+    // The files as the user saw them and as the history keeps them.
+    const was = new Map(known.current);
     const kept = await window.lore.historyKeep(d, words.label).catch(() => null);
-    const { paths, done } = await change();
+    // Keeping a big book takes a moment: another book opened meanwhile is not the one to change.
+    if (dirRef.current !== d) return;
+    const { paths, done } = await change(was);
     if (!paths.length) return;
     await flush();
-    toasts.push({ tone: 'ok', text: done, ...(kept ? { action: { label: t('Undo'), run: () => void undoMany(d, kept.id, paths, words) } } : {}) });
+    // A file that came in while the book was being kept is not in that copy: Undo would take it for one to remove.
+    const back = paths.filter((p) => was.has(p));
+    toasts.push({ tone: 'ok', text: done, ...(kept && back.length ? { action: { label: t('Undo'), run: () => void undoMany(d, kept.id, back, words) } } : {}) });
   };
   const undoMany = async (d: string, id: string, paths: string[], words: ChangeWords): Promise<void> => {
     try {
-      await flush();
+      if (!(await flush())) throw new Error(t('Some changes could not be saved.'));
+      // Asked of the disk, not of this window: another program may have made it, or the book may be closed by now.
+      if (words.place && (await window.lore.readWorld(d)).some((f) => f.path === words.place)) {
+        throw new Error(t('Something new has its place now. The deleted one is in History.'));
+      }
       const changed = await window.lore.historyRestore(d, id, paths, words.label);
+      if (words.place && !changed.includes(words.place)) throw new Error(t('History has no copy of it.'));
       toasts.push({ tone: 'ok', text: words.undone });
       words.after?.();
-      if (changed.length && dirRef.current === d) void open(d, changed);
+      if (changed.length && dirRef.current === d) void open(d, changed).then((w) => { if (w) words.shown?.(); });
     } catch (e) {
       toasts.push({ tone: 'error', text: t('It could not be undone: {error}', { error: (e as Error).message }) });
     }
@@ -3115,13 +3180,15 @@ export function App() {
         clearAudiobook();
       }, (e: Error) => toasts.push({ tone: 'error', text: t('The audiobook could not be made: {error}', { error: e.message }) }));
   };
-  const replaceInStory = async (changed: StoryChapter[], count: number, all: boolean, find: string, by: string): Promise<void> => {
+  const replaceInStory = async (change: (chapters: StoryChapter[]) => { changed: StoryChapter[]; count: number }, all: boolean, find: string, by: string): Promise<void> => {
     if (!all) {
-      saveChapters(changed);
+      saveChapters(change(worldRef.current?.story ?? []).changed);
       await flush();
       return;
     }
     await changeMany({ label: t('Before “{find}” was replaced with “{by}”', { find, by }), undone: t('“{find}” is back where it was replaced.', { find }) }, async () => {
+      // In the chapters as they are now: saving first may have merged in what another program changed.
+      const { changed, count } = change(sortChapters(worldRef.current?.story ?? []));
       saveChapters(changed);
       return { paths: changed.map((c) => c.file), done: count === 1 ? t('Replaced once.') : t('Replaced {n} times.', { n: count }) };
     });
@@ -3193,19 +3260,19 @@ export function App() {
   };
 
   const deleteChapter = async (file: string): Promise<void> => {
-    const world = worldRef.current;
-    const dir = dirRef.current;
-    const chapters = sortChapters(world?.story ?? []);
-    const ch = chapters.find((c) => c.file === file);
-    if (!world || !dir || !ch) return;
-    clearTimeout(timers.current.get(`story:${file}`));
-    pending.current.delete(`story:${file}`);
-    pendingPath.current.delete(`story:${file}`);
-    const rest = chapters.filter((c) => c.file !== file);
-    setWorld({ ...world, story: rest });
-    setChapterFile(rest[Math.max(0, chapters.indexOf(ch) - 1)]?.file ?? null);
-    await window.lore.deleteFile(dir, file);
-    known.current.delete(file);
+    const name = worldRef.current?.story?.find((c) => c.file === file)?.title || t('Untitled');
+    await changeMany(deleteWords(name, file, () => setChapterFile(file)), async (was) => {
+      const d = dirRef.current;
+      if (d) await removeFile(d, `story:${file}`, file, name, was.get(file));
+      const world = worldRef.current;
+      if (!world || dirRef.current !== d) return { paths: [], done: '' };
+      const chapters = sortChapters(world.story ?? []);
+      const at = chapters.findIndex((c) => c.file === file);
+      const rest = chapters.filter((c) => c.file !== file);
+      setWorld({ ...world, story: rest });
+      setChapterFile(rest[Math.max(0, at - 1)]?.file ?? null);
+      return { paths: [file], done: t('Deleted “{name}”.', { name }) };
+    });
   };
 
   const setIgnored = (ignored: StoryIgnore[]): void => {
@@ -3419,7 +3486,7 @@ export function App() {
   useEffect(() => window.lore.onNavigate((d) => navigateRef.current(d)), []);
 
   // The window is closing: write everything first (the main process waits for the answer).
-  useEffect(() => window.lore.onFlushBeforeClose(() => void flush().then((ok) => window.lore.flushed(ok))), []);
+  useEffect(() => window.lore.onFlushBeforeClose((ask) => void flush().then((ok) => window.lore.flushed(ask, ok))), []);
 
   // Write anything pending before the window closes.
   useEffect(() => {
@@ -3524,10 +3591,14 @@ export function App() {
 
   if (!world || !dir) return <Fragment key={lang}><StartScreen onOpen={(d) => { setFresh(null); void open(d); }} error={loadError} onTour={startTour} highlight={fresh} />{overlays}</Fragment>;
 
+  /** An export is made from the files: with an edit that could not be saved it would quietly be an older book. */
+  const saveFirst = async (): Promise<void> => {
+    if (!(await flush())) throw new Error(t('Some changes could not be saved first, so nothing was exported. Try again in a moment.'));
+  };
   const savePdf = async (kind: PdfKind, options: PublishOptions) => {
     const label = kind === 'codex' ? t('World Codex') : t('Story Book');
     try {
-      await flush();
+      await saveFirst();
       const r = await window.lore.exportPdf(dir, kind, options);
       if (!r) return;
       setPreview(null);
@@ -3546,7 +3617,7 @@ export function App() {
     setSharing(true);
     const folderName = (path: string): string => path.split(/[\\/]/).pop() ?? path;
     try {
-      await flush();
+      await saveFirst();
       if (kind === 'site') {
         const r = await window.lore.exportSite(dir);
         if (r) toasts.push({ tone: 'ok', text: t('Saved the website in “{folder}”. Open index.html in any browser, or send the whole folder.', { folder: folderName(r.folder) }), action: { label: t('Show in folder'), run: () => void window.lore.showInFolder(r.index) } });
@@ -3563,7 +3634,7 @@ export function App() {
   const shareBook = async (): Promise<void> => {
     setSharing(true);
     try {
-      await flush();
+      await saveFirst();
       const r = await window.lore.shareBook(dir);
       if (r) {
         const file = r.file.split(/[\\/]/).pop() ?? r.file;
@@ -3577,7 +3648,7 @@ export function App() {
   };
   const saveDocx = async (options: PublishOptions) => {
     try {
-      await flush();
+      await saveFirst();
       const r = await window.lore.exportDocx(dir, options);
       if (!r) return;
       setPreview(null);
@@ -3588,7 +3659,7 @@ export function App() {
   };
   const saveEpub = async (options: PublishOptions) => {
     try {
-      await flush();
+      await saveFirst();
       const r = await window.lore.exportEpub(dir, options);
       if (!r) return;
       setPreview(null);

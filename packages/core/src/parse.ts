@@ -1,7 +1,7 @@
 import { Document, isMap, isScalar, isSeq, parseDocument, visit, type Node as YamlNode } from 'yaml';
 import {
   ENTRY_TYPES, RULE_SETTINGS, SCHEMA_VERSION, TYPE_FOLDERS,
-  type Action, type Entry, type EntryType, type IntendedMark, type LoadIssue, type LocationSpan,
+  type Action, type BookSettings, type Entry, type EntryType, type IntendedMark, type LoadIssue, type LocationSpan,
   type FactionStatus, type ItemStatus, type Look, type MapPin, type Participant, type Picture, type PlaceStatus, type Provenance, type RefImage, type Relation, type StoryChapter, type StoryIgnore, type World, type WorldManifest,
   type WorldMap, type CustomFieldValue,
 } from './types.ts';
@@ -398,6 +398,15 @@ export function parseManifest(content: string): { manifest?: WorldManifest; prob
     }
   }
   const manifest: Obj = { ...o, calendar };
+  // null means the same as leaving the key out here too.
+  for (const k of ['book', 'cover'] as const) {
+    if (manifest[k] === null) delete manifest[k];
+    else if (manifest[k] !== undefined && !isObj(manifest[k])) {
+      issues.push(k === 'book' ? msg`"book" should be a group of book settings (title, author and so on). It was left out.` : msg`"cover" should be a group of cover settings. It was left out.`);
+      delete manifest[k];
+    }
+  }
+  if (manifest['book']) manifest['book'] = cleanBook(manifest['book'], issues);
   const maps = parseMaps(o['maps'], issues);
   if (maps) manifest['maps'] = maps;
   else delete manifest['maps'];
@@ -405,6 +414,21 @@ export function parseManifest(content: string): { manifest?: WorldManifest; prob
   if (fields) manifest['fields'] = fields;
   else delete manifest['fields'];
   return { manifest: manifest as unknown as WorldManifest, problems, issues };
+}
+
+/** The words of world.json `book`: a number written without quotes (a title like 1984) is taken as text. */
+export function cleanBook(book: unknown, issues: string[] = []): BookSettings {
+  const out: Obj = isObj(book) ? { ...book } : {};
+  for (const k of ['title', 'author', 'dedication', 'epigraph', 'epigraphSource', 'copyright', 'publisher']) {
+    const v = out[k];
+    if (v === undefined || typeof v === 'string') continue;
+    if (typeof v === 'number') out[k] = String(v);
+    else {
+      if (v !== null) issues.push(msg`"book.${verbatim(k)}" should be text. It was left out.`);
+      delete out[k];
+    }
+  }
+  return out as BookSettings;
 }
 
 /**

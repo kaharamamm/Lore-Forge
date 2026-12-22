@@ -148,4 +148,9 @@ test('preview sheets split at new-page headings and keep every block once', () =
   assert.deepEqual(docSheets([]), []);
   // The preview's inline formatting is the PDF's.
   assert.deepEqual(inlineRuns('a **b**').map((r) => r.bold), [false, true]);
+  for (const both of ['***b***', '**_b_**', '_**b**_']) assert.deepEqual(inlineRuns(`a ${both}.`), [
+    { text: 'a ', bold: false, italic: false }, { text: 'b', bold: true, italic: true }, { text: '.', bold: false, italic: false },
+  ], both);
+  // Marks that mark nothing stay as they are written.
+  for (const plain of ['*', '**', '***', '* * *', '2 * 3 * 4', '____']) assert.equal(inlineRuns(plain).map((r) => r.text).join(''), plain);
 });

@@ -2,6 +2,29 @@
 
 Lore-Forge'daki tüm önemli değişiklikler burada listelenir. Biçim [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) kurallarına, sürüm numaraları da [Anlamsal Sürümleme](https://semver.org/) kurallarına uyar.
 
+## [Unreleased]
+
+### Eklenenler
+
+- **Sildikten sonra geri al.** Bir kaydı ya da bölümü sildiğinizde çıkan nottaki **Geri al**, onu olduğu gibi geri getiriyor; onun için bilerek yapıldı diye işaretlediğiniz uyarılar da geri geliyor.
+
+### Düzeltilenler
+
+- Başka bir program (bir yapay zekâ uygulaması, bir metin düzenleyici) aynı bölümü ya da kaydı değiştirdikten hemen sonra Lore-Forge'u kapatmak veya kütüphaneye dönmek, yazdığınız son kelimeleri kaybettirebiliyordu. Artık iki değişiklik de kalıyor. Sayfa zamanında yanıt vermezse Lore-Forge kapanmadan önce soruyor.
+- **Hepsini değiştir**, başka bir programın bölümde az önce yaptığı değişikliği artık geri almıyor.
+- PDF kaydetmek, aynı adı taşıyan kendi Markdown dosyanızın üzerine artık yazmıyor. PDF'in Markdown kopyası bu durumda numara alıyor: "roman 2.md".
+- Son değişiklikleriniz kaydedilemediyse dışa aktarma, sessizce kitabın eski hâlini oluşturmak yerine bir notla duruyor.
+- **Metin içe aktarma**, UTF-16 olarak ya da eski Windows biçiminde (Türkçe ve Batı Avrupa) kaydedilmiş metin dosyalarını da okuyor; bunlar yanlış harflerle geliyordu. Word'den taşınan metinler ve metin kutuları iki kez değil bir kez geliyor, bölünmez kısa çizgiler yerinde kalıyor.
+- Hem kalın hem italik olan yazı PDF'te, Word dosyasında, e-kitapta, web sitesinde ve önizlemede ikisi birden görünüyor; fazladan yıldız kalmıyor.
+- Kahramanının adı Türkçe olan (Ayşe, Işık) İngilizce bir kitap artık Türkçe sanılıp Türkçe büyük harf ve heceleme almıyor.
+- Adı ".md" ile biten bir klasör ya da macOS'un USB belleklerde bıraktığı gizli dosyalar artık kitabın açılmasını engellemiyor ve bölüm gibi görünmüyor.
+- Takılı olmayan bir sürücüdeki kitap, sürücü takılınca rafa geri dönüyor.
+- Ayarlar ve son kitapların listesi iki kopya olarak tutuluyor; bozulan bir dosya artık onları sıfırlamıyor.
+- Pencere çalışmayı durdurursa Lore-Forge onu kitabınızla birlikte yeniden açmayı öneriyor.
+- Bir 3B modelin adında yalnızca büyük ve küçük harfler değiştirilebiliyor ("cube" yerine "Cube").
+- `world.json` içinde kitabın başlığının ya da yazarının sayı olması artık dışa aktarmayı durdurmuyor.
+- Yapay zekâ uygulamaları, adında nokta olan bir klasöre dışa aktarabiliyor.
+
 ## [1.3.1] - 2026-12-21
 
 ### Değişenler

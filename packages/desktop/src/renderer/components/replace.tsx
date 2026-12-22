@@ -27,7 +27,8 @@ export function ReplaceDialog({ chapters, onGo, onReplace, onClose }: {
   /** Opens a chapter with the found text chosen. */
   onGo: (file: string, start: number, end: number) => void;
   /** Writes the changed chapters; `all` is a Replace all (the book is kept first, and Undo is offered). */
-  onReplace: (changed: StoryChapter[], count: number, all: boolean, find: string, by: string) => Promise<void>;
+  /** `change` makes the replacements in the chapters as they are when it is called. */
+  onReplace: (change: (chapters: StoryChapter[]) => { changed: StoryChapter[]; count: number }, all: boolean, find: string, by: string) => Promise<void>;
   onClose: () => void;
 }) {
   const [find, setFind] = useState(chosenPhrase);
@@ -35,22 +36,27 @@ export function ReplaceDialog({ chapters, onGo, onReplace, onClose }: {
   const [matchCase, setMatchCase] = useState(false);
   const [wholeWords, setWholeWords] = useState(false);
   const [busy, setBusy] = useState(false);
-  const hits = useMemo((): Hits[] => {
+  const search = (list: readonly StoryChapter[]): Hits[] => {
     if (!find) return [];
     const opts = { matchCase, wholeWords };
-    return chapters.map((chapter) => ({ chapter, title: findAll(chapter.title, find, opts), body: findAll(chapter.body, find, opts) })).filter((h) => h.title.length || h.body.length);
-  }, [chapters, find, matchCase, wholeWords]);
-  const total = hits.reduce((n, h) => n + h.title.length + h.body.length, 0);
-  const run = async (changed: StoryChapter[], count: number, all: boolean): Promise<void> => {
+    return list.map((chapter) => ({ chapter, title: findAll(chapter.title, find, opts), body: findAll(chapter.body, find, opts) })).filter((h) => h.title.length || h.body.length);
+  };
+  const countOf = (list: Hits[]): number => list.reduce((n, h) => n + h.title.length + h.body.length, 0);
+  const hits = useMemo(() => search(chapters), [chapters, find, matchCase, wholeWords]);
+  const total = countOf(hits);
+  const run = async (change: (chapters: StoryChapter[]) => { changed: StoryChapter[]; count: number }, all: boolean): Promise<void> => {
     setBusy(true);
     try {
-      await onReplace(changed, count, all, find, by);
+      await onReplace(change, all, find, by);
     } finally {
       setBusy(false);
     }
   };
-  const one = (h: Hits, field: 'title' | 'body', f: Found) => run([{ ...h.chapter, [field]: replaceFound(h.chapter[field], [f], by) }], 1, false);
-  const every = () => run(hits.map((h) => ({ ...h.chapter, title: replaceFound(h.chapter.title, h.title, by), body: replaceFound(h.chapter.body, h.body, by) })), total, true);
+  const one = (h: Hits, field: 'title' | 'body', f: Found) => run(() => ({ changed: [{ ...h.chapter, [field]: replaceFound(h.chapter[field], [f], by) }], count: 1 }), false);
+  const every = () => run((now) => {
+    const found = search(now);
+    return { changed: found.map((h) => ({ ...h.chapter, title: replaceFound(h.chapter.title, h.title, by), body: replaceFound(h.chapter.body, h.body, by) })), count: countOf(found) };
+  }, true);
   return (
     <Dialog class="replace-dialog" title={t('Replace in the story')} onClose={onClose}
       footer={(

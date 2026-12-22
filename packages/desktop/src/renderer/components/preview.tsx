@@ -26,7 +26,7 @@ function Inline({ text }: { text: string }) {
       {lines.map((line, i) => (
         <Fragment key={i}>
           {i > 0 && <br />}
-          {inlineRuns(line).map((r, j) => (r.bold ? <strong key={j}>{r.text}</strong> : r.italic ? <em key={j}>{r.text}</em> : r.text))}
+          {inlineRuns(line).map((r, j) => (r.bold ? <strong key={j}>{r.italic ? <em>{r.text}</em> : r.text}</strong> : r.italic ? <em key={j}>{r.text}</em> : r.text))}
         </Fragment>
       ))}
     </>
@@ -111,7 +111,9 @@ function BlockView({ b, dir, doc, i }: { b: Block; dir: string; doc: Doc; i: num
       // Emphasis markers stay on the rest of the text; an opening quote goes with the initial.
       const m = /^([*_]*)([“"‘']*\p{L})/u.exec(b.text);
       const cap = m?.[2] ?? '';
-      const rest = m ? m[1] + b.text.slice(m[0].length) : b.text;
+      const tail = m ? b.text.slice(m[0].length) : b.text;
+      // "*I* was": the initial is all there was between the markers, so both go with it.
+      const rest = !m?.[1] ? tail : tail.startsWith(m[1]) ? tail.slice(m[1].length) : m[1] + tail;
       return <p class={`doc-p doc-dropcap cap-${doc.print.look?.dropCap ?? 'raised'}`}><span class="doc-cap">{cap}</span><Inline text={rest} /></p>;
     }
     case 'front':
