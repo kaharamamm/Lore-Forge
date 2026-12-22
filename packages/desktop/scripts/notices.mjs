@@ -29,7 +29,7 @@ const KEPT = {
 
 /** Parts that are not npm packages: a name, what it is for, its licence and the files with its licence text. */
 const OTHER = [
-  { name: 'Kokoro-82M voices', version: '1.0', license: 'Apache-2.0', files: ['voices/kokoro/LICENSE.txt', 'voices/kokoro/NOTICE.txt'] },
+  { name: 'Kokoro-82M voices', version: '1.0', license: 'Apache-2.0', files: ['licences/kokoro-LICENSE.txt', 'licences/kokoro-NOTICE.txt'] },
   { name: 'Misaki pronunciation dictionaries, NRL letter-to-sound rules (HeadTTS)', version: '', license: 'Apache-2.0 / MIT', files: ['voice-data/LICENSE.txt', 'voice-data/NOTICE.txt'] },
   { name: 'Liberation Sans and Serif fonts', version: '2', license: 'OFL-1.1', files: ['../pdf/fonts/Liberation-OFL.txt'] },
 ];
