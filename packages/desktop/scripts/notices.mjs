@@ -1,10 +1,10 @@
 /**
- * THIRD-PARTY-NOTICES.txt: every open-source part the app ships, with its licence text. The npm packages come from
- * `npm ls` of the workspaces the app bundles (desktop, core, pdf, mcp), plus three.js (bundled into the 3D viewer) and
- * Electron; the parts that are not npm packages (the voices, their pronunciation data, the cover fonts) are added from
- * their own licence files. About → Open-source licences shows the file. build.mjs writes it into dist/.
- *
- *   node scripts/notices.mjs [out-file]
+ * THIRD-PARTY-NOTICES.txt: every open-source part the app ships, with its licence text. The npm packages are the ones
+ * esbuild put into the bundles (its list of inputs, so a library that is only a devDependency is in too), the ones
+ * `npm ls` gives for the workspaces the app is made of (desktop, core, pdf, mcp), the Cinzel font and Electron; the
+ * parts that are not npm packages (the voices, their pronunciation data, the cover fonts) are added from their own
+ * licence files. A package without a licence file has its text in licences/ (from its official repository); a part
+ * with no text at all stops the build. About → Open-source licences shows the file. build.mjs writes it into dist/.
  */
 import { execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,8 +14,18 @@ import { fileURLToPath } from 'node:url';
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const root = resolve(desktop, '..', '..');
 
-/** Bundled from devDependencies (so `npm ls --omit=dev` misses them). Type packages (@types/*) ship no code and are left out. */
-const BUNDLED = ['three', 'electron'];
+/** Shipped, but neither bundled by esbuild nor in `npm ls --omit=dev`. Type packages (@types/*) ship no code and are left out. */
+const COPIED = ['@fontsource/cinzel', 'electron'];
+
+/** Licence texts of the packages that come without one, in licences/. */
+const KEPT = {
+  brotli: ['brotli-LICENSE.txt'],
+  dfa: ['dfa-LICENSE.txt'],
+  fontkit: ['fontkit-LICENSE.txt'],
+  'lazy-val': ['lazy-val-LICENSE.txt'],
+  'onnxruntime-common': ['onnxruntime-LICENSE.txt'],
+  'onnxruntime-node': ['onnxruntime-LICENSE.txt', 'onnxruntime-ThirdPartyNotices.txt'],
+};
 
 /** Parts that are not npm packages: a name, what it is for, its licence and the files with its licence text. */
 const OTHER = [
@@ -34,11 +44,15 @@ function readPart(dir) {
   const texts = [names.find((f) => /^(licen[cs]e|copying)(\.|-|$)/i.test(f)), names.find((f) => /^notice(\.|$)/i.test(f))]
     .filter(Boolean)
     .map((f) => readFileSync(join(dir, f), 'utf8').trim());
+  if (!texts.length) for (const f of KEPT[p.name] ?? []) texts.push(readFileSync(join(desktop, 'licences', f), 'utf8').trim());
   return { name: p.name, version: p.version, license, text: texts.join('\n\n') || null };
 }
 
-function npmDirs() {
-  const dirs = new Set();
+/** The folder of the npm package a bundled file is in; '' for the app's own files. */
+const packageDir = (file) => /^.*node_modules\/(?:@[^/]+\/)?[^/]+/.exec(file.replaceAll('\\', '/'))?.[0] ?? '';
+
+function npmDirs(inputs) {
+  const dirs = new Set(inputs.map(packageDir).filter(Boolean).map((d) => resolve(desktop, d)));
   for (const ws of ['packages/desktop', 'packages/core', 'packages/pdf', 'packages/mcp']) {
     let out = '';
     try {
@@ -48,13 +62,14 @@ function npmDirs() {
     }
     for (const line of out.split(/\r?\n/)) if (line.trim()) dirs.add(line.trim());
   }
-  for (const name of BUNDLED) dirs.add(join(root, 'node_modules', name));
+  for (const name of COPIED) dirs.add(join(root, 'node_modules', name));
   return [...dirs];
 }
 
-export function writeNotices(outFile) {
+/** `inputs`: the files esbuild bundled (relative to packages/desktop). */
+export function writeNotices(outFile, inputs) {
   const parts = new Map();
-  for (const dir of npmDirs()) {
+  for (const dir of npmDirs(inputs)) {
     const part = readPart(dir);
     if (part) parts.set(`${part.name}@${part.version}`, part);
   }
@@ -63,6 +78,8 @@ export function writeNotices(outFile) {
     parts.set(o.name, { name: o.name, version: o.version, license: o.license, text: texts.join('\n\n') || null });
   }
   const sorted = [...parts.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const without = sorted.filter((p) => !p.text).map((p) => `${p.name} ${p.version}`);
+  if (without.length) throw new Error(`No licence text for ${without.join(', ')}: put it in packages/desktop/licences and KEPT in scripts/notices.mjs.`);
   const licence = readFileSync(join(root, 'LICENSE'), 'utf8').split('\n')[0].trim();
   const rule = '-'.repeat(72);
   const out = [
@@ -75,13 +92,8 @@ export function writeNotices(outFile) {
     '',
     `Parts: ${sorted.length}`,
     '',
-    ...sorted.flatMap((p) => [rule, `${p.name}${p.version ? ` ${p.version}` : ''} (${p.license})`, rule, '', p.text ?? `Licence: ${p.license}. The package ships no licence file.`, '']),
+    ...sorted.flatMap((p) => [rule, `${p.name}${p.version ? ` ${p.version}` : ''} (${p.license})`, rule, '', p.text, '']),
   ].join('\n');
   writeFileSync(outFile, out, 'utf8');
   return sorted.length;
-}
-
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const out = process.argv[2] ?? join(desktop, 'dist', 'THIRD-PARTY-NOTICES.txt');
-  console.log(`${writeNotices(out)} parts → ${out}`);
 }

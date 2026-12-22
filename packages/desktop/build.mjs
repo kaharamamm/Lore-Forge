@@ -41,10 +41,9 @@ await cp('src/renderer/brand', 'dist/renderer/brand', { recursive: true });
 await cp('build/icon.png', 'dist/icon.png');
 await cp(createRequire(import.meta.url).resolve('@xyflow/react/dist/style.css'), 'dist/renderer/xyflow.css');
 await bundleFonts();
-// About reads Lore-Forge's own licence and notice, and the open-source parts' licences (made fresh unless watching).
+// About reads Lore-Forge's own licence and notice, and the open-source parts' licences (written below).
 await cp('../../LICENSE', 'dist/LICENSE.txt');
 await cp('../../NOTICE', 'dist/NOTICE.txt');
-if (!watch || !existsSync('dist/THIRD-PARTY-NOTICES.txt')) writeNotices('dist/THIRD-PARTY-NOTICES.txt');
 
 /** The newest vX.Y.Z tag this checkout comes from, without the v; '' outside git or before the first release. */
 function tagVersion() {
@@ -113,5 +112,8 @@ if (watch) {
   for (const c of configs) await (await context(c)).watch();
   console.log('Watching. Press Ctrl+R in the app to reload after renderer changes (restart for main changes).');
 } else {
-  await Promise.all(configs.map((c) => build(c)));
+  const made = await Promise.all(configs.map((c) => build({ ...c, metafile: true })));
+  // Only what is really in a bundle counts: esbuild also lists files it read and left out.
+  const inputs = made.flatMap((r) => Object.values(r.metafile.outputs).flatMap((o) => Object.entries(o.inputs).filter(([, i]) => i.bytesInOutput > 0).map(([file]) => file)));
+  console.log(`${writeNotices('dist/THIRD-PARTY-NOTICES.txt', inputs)} open-source parts in THIRD-PARTY-NOTICES.txt`);
 }

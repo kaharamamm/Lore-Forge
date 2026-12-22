@@ -1,5 +1,5 @@
 import { createPortal } from 'preact/compat';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { bundledFont, COVER_EMBLEM, COVER_EMBLEMS, COVER_SAFE, coverArt, coverImageFile, coverPosition, coverSeed, TITLE_STYLE_LABELS, type CoverPosition, type IconName, type World, type WorldCoverSettings } from '@lore-forge/core';
 import { lower, t } from '../i18n.tsx';
 import { Icon } from './icon.tsx';
@@ -71,7 +71,8 @@ export function CoverEditor({ dir, world, onSave, onClose }: { dir: string; worl
   leave.current = () => (dirty ? setAsking(true) : onClose());
   const askingNow = useRef(false);
   askingNow.current = asking;
-  useEffect(() => {
+  // From the moment it shows: an effect after the paint would miss a key pressed right away on a busy computer.
+  useLayoutEffect(() => {
     first.current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !askingNow.current) leave.current(); };
     window.addEventListener('keydown', onKey);

@@ -91,7 +91,11 @@ export function bookSite(world: World, codex: Doc, story: Doc | undefined, opts:
       case 'front': return `<section class="front front-${b.role}">${b.lines.filter((l) => l !== '').map((l) => `<p>${text(l, page, false)}</p>`).join('')}</section>`;
       case 'facts': return `<dl class="facts">${b.rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${text(v, page, 'always')}</dd></div>`).join('')}</dl>`;
       case 'break': return '<p class="scene-break" aria-hidden="true">*&#8195;*&#8195;*</p>';
-      case 'list': return `<ul>${b.items.map((x) => `<li>${text(x, page)}</li>`).join('')}</ul>`;
+      case 'list': {
+        const items = b.items.map((x) => `<li>${text(x, page)}</li>`).join('');
+        return b.start === undefined ? `<ul>${items}</ul>` : `<ol${b.start === 1 ? '' : ` start="${b.start}"`}>${items}</ol>`;
+      }
+      case 'quote': return `<blockquote>${b.paras.map((x) => `<p>${text(x, page)}</p>`).join('')}</blockquote>`;
       case 'image':
         files.add(b.file);
         if (b.pins) return map(b.file, b.caption, b.pins, page);
@@ -186,6 +190,9 @@ h4 { font-size: 1.05rem; margin: 1.4rem 0 0.4rem; }
 .stamp { font-size: 0.6em; font-weight: normal; color: var(--muted); }
 p.lead { font-size: 1.1rem; font-style: italic; }
 p.muted { color: var(--muted); }
+blockquote { margin: 1.2em 2.2em; }
+blockquote p { margin: 0 0 0.6em; }
+blockquote p:last-child { margin-bottom: 0; }
 p.opening::first-letter { float: left; font-size: 3.1em; line-height: 0.9; padding: 0.06em 0.08em 0 0; color: var(--accent); }
 .facts { display: grid; grid-template-columns: minmax(7rem, max-content) 1fr; gap: 0.25rem 1rem; margin: 0.8rem 0 1.2rem; padding: 0.8rem 1rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; font-size: 0.95rem; }
 .facts div { display: contents; }

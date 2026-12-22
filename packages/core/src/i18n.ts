@@ -217,7 +217,10 @@ export function localizeDoc(doc: Doc, table: Readonly<Record<string, string>>, o
       case 'facts':
         return { ...b, rows: b.rows.map(([label, value]): [string, string] => [t(label), t(value)]) };
       case 'list':
-        return { ...b, items: b.items.map(t) };
+        // Numbered lists and quotes are only ever the user's own text.
+        return b.start === undefined ? { ...b, items: b.items.map(t) } : b;
+      case 'quote':
+        return b;
       case 'break':
         return b;
       case 'image':

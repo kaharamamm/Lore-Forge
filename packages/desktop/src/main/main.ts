@@ -5,13 +5,14 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
-import { createWorld, deleteModel, duplicateWorld, importModel, listModels, loadWorld, MODEL_EXTS, moveModels, readModel, readWorldFiles, renameModel, uniqueWorldDir } from '@lore-forge/core/node';
+import { createWorld, deleteModel, duplicateWorld, importModel, listModels, loadWorld, MODEL_EXTS, moveModels, readModel, readWorldFiles, renameModel, uniqueWorldDir, withBookLock } from '@lore-forge/core/node';
 import { bookSite, calendarProblems, cleanBook, cleanCoverSettings, parseCustomFields, DEFAULT_TRIM, localize, localizeDoc, recordMessages, snapshot, storyBook, TRIMS, viewLabel, worldCodex, type BookSettings, type Calendar, type Doc, type ImageView, type TrimSize, type WorldCoverSettings, type WorldMap } from '@lore-forge/core';
 import { defaultFontDir, systemFontFamilies, writeDocx, writeEpub, writePublication } from '@lore-forge/pdf';
 import type { AboutTexts, CoverImage, CreateWorldOptions, MapPicture, PdfKind, PublishOptions, Settings, SmokeMouse } from '../shared/api.ts';
 import { checkForUpdates, downloadUpdate, installUpdate, setupUpdater, updateState } from './updater.ts';
 import { cleanOrder, orderShelf, placeAfter, planShelf } from '../shared/library.ts';
 import { FolderWatch, isOwnText, libraryFiles, ownTouch, ownWrite, worldFiles } from './watch.ts';
+import { CHANGED_OUTSIDE, writeChecked } from './write-checked.ts';
 import { readJsonFile, writeJsonFile } from './json-file.ts';
 import { registerAi } from './ai.ts';
 import { registerOwnPresets } from './own-presets.ts';
@@ -360,16 +361,17 @@ async function renderCoverPng(dir: string, trim: TrimSize): Promise<Uint8Array |
     webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, offscreen: true, backgroundThrottling: false },
   });
   const dbg = w.webContents.debugger;
-  // Every step is bounded, so a stuck capture falls back to the text cover instead of hanging the export.
-  const within = <T,>(p: Promise<T>, ms = 10_000) =>
+  // Every step is bounded, so a stuck capture falls back to the text cover instead of hanging the export. The limits are
+  // long: a busy computer takes over twenty seconds for what is usually done in one.
+  const within = <T,>(p: Promise<T>, ms = 30_000) =>
     Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error('cover capture timed out')), ms))]);
   try {
-    await within(w.loadFile(join(__dirname, 'renderer', 'index.html'), { query: { cover: dir, trim, lang: language() } }), 20_000);
+    await within(w.loadFile(join(__dirname, 'renderer', 'index.html'), { query: { cover: dir, trim, lang: language() } }), 60_000);
     // Emulating before the page exists stalls; emulate once loaded, then let the cover lay out at the new size.
     dbg.attach('1.3');
     await within(dbg.sendCommand('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: false }));
     let state: string | null = null;
-    for (let i = 0; i < 200 && !state; i++) {
+    for (let i = 0; i < 600 && !state; i++) {
       state = (await within(w.webContents.executeJavaScript('window.__coverReady ?? null'))) as string | null;
       if (!state) await new Promise((ok) => setTimeout(ok, 50));
     }
@@ -449,7 +451,7 @@ async function writeOwn(path: string, text: string, expect?: string): Promise<vo
  */
 function changeWorldFile(dir: string, change: (raw: Record<string, unknown>) => void): Promise<void> {
   const path = resolve(dir, 'world.json');
-  return inTurn(path, async () => {
+  return inTurn(path, () => withBookLock(dir, async () => {
     for (let tries = 1; ; tries++) {
       const was = await readFile(path, 'utf8');
       const raw = JSON.parse(was) as Record<string, unknown>;
@@ -460,7 +462,7 @@ function changeWorldFile(dir: string, change: (raw: Record<string, unknown>) => 
         if (tries >= 5 || !(e as Error).message.startsWith(CHANGED_OUTSIDE)) throw e;
       }
     }
-  });
+  }));
 }
 
 /** world.json "cover" keeps text values and the on/off switches only when they are off (on is the default). */
@@ -489,7 +491,10 @@ function registerIpc(): void {
     return dir;
   });
   ipcMain.handle('listWorlds', () => listWorlds());
-  ipcMain.handle('settings', async () => ({ ...(await readSettings()), defaultWorldsDir: defaultWorldsDir(), worldsDir: await worldsDir() }));
+  ipcMain.handle('settings', async () => {
+    await settingsSaved; // a save still being written counts: the page never gets the settings from before it
+    return { ...(await readSettings()), defaultWorldsDir: defaultWorldsDir(), worldsDir: await worldsDir() };
+  });
   ipcMain.handle('saveSettings', async (_e, next: Settings) => {
     if (isLang(next.language)) useLang(next.language);
     await saveSettings(next);
@@ -608,12 +613,12 @@ function registerIpc(): void {
   ipcMain.handle('peekWorld', async (_e, dir: string) => (existsSync(join(dir, 'world.json')) ? readWorldFiles(dir).catch(() => null) : null));
   ipcMain.handle('writeFile', (_e, dir: string, path: string, content: string, expect?: string | null) => {
     const full = inside(dir, path);
-    return inTurn(full, () => writeChecked(full, content, expect));
+    return inTurn(full, () => withBookLock(dir, () => writeChecked(full, content, expect)));
   });
   ipcMain.handle('deleteFile', async (_e, dir: string, path: string, expect?: string) => {
     const full = inside(dir, path);
     // After any write of the same file still running, or that write would bring the file back.
-    return inTurn(full, async () => {
+    return inTurn(full, () => withBookLock(dir, async () => {
       // With `expect` (what the user saw), a version another program saved meanwhile is not thrown away unseen.
       const now = expect === undefined ? undefined : await readFile(full, 'utf8').catch((e: NodeJS.ErrnoException) => {
         if (e.code === 'ENOENT') return undefined;
@@ -622,7 +627,7 @@ function registerIpc(): void {
       if (now !== undefined && now !== expect && !isOwnText(full, now)) throw new Error(`${CHANGED_OUTSIDE}: ${full}`);
       ownTouch(full);
       await rm(full, { force: true });
-    });
+    }));
   });
   ipcMain.handle('importImage', async (_e, dir: string, entryId: string, view: ImageView, look?: string) => {
     // The view by its name in the app's language ("front" stays as it is in English, "ön" in Turkish).
@@ -1016,47 +1021,6 @@ function inTurn<T>(full: string, job: () => Promise<T>): Promise<T> {
   void run.catch(() => {}).finally(() => { if (writing.get(k) === run) writing.delete(k); });
   return run;
 }
-/** The start of the message of a write refused because the file changed outside the app (see writeChecked). */
-const CHANGED_OUTSIDE = 'CHANGED_OUTSIDE';
-
-/**
- * Writes a file the app edits. With `expect` (the content the edit started from; null: the file must not exist
- * yet), a file someone else changed meanwhile is not written over: the write is refused and the app merges first.
- * It goes to a temporary file that is then moved into place, so a crash or a power cut never leaves half a file.
- */
-async function writeChecked(full: string, content: string, expect?: string | null): Promise<void> {
-  await mkdir(join(full, '..'), { recursive: true });
-  const tmp = `${full}.${process.pid}.tmp`;
-  // Asked last, just before the new content goes in: the less time between, the less can come in between.
-  const check = async (): Promise<void> => {
-    if (expect === undefined) return;
-    let now: string | null;
-    try {
-      now = await readFile(full, 'utf8');
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
-      now = null;
-    }
-    // As the edit expected, already this content, or the app's own last write (a save of the same file just before).
-    if (now !== expect && now !== content && !(now !== null && isOwnText(full, now))) throw new Error(`${CHANGED_OUTSIDE}: ${full}`);
-  };
-  try {
-    await writeFile(tmp, content, 'utf8');
-    await check();
-    ownWrite(full, content);
-    await rename(tmp, full);
-  } catch (e) {
-    await rm(tmp, { force: true }).catch(() => {});
-    // A file another program holds open cannot be replaced on Windows: write it in place instead. Any other failure (a
-    // full disk) is passed on: writing in place then would leave the file cut short.
-    const code = (e as NodeJS.ErrnoException).code;
-    if (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') throw e;
-    await check();
-    ownWrite(full, content);
-    await writeFile(full, content, 'utf8');
-  }
-}
-
 function defaultSize(): { width: number; height: number } {
   const area = screen.getPrimaryDisplay().workAreaSize;
   return { width: Math.min(1920, area.width), height: Math.min(1080, area.height) };

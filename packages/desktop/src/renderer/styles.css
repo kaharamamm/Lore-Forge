@@ -984,6 +984,10 @@ mark.mention-ambiguous { box-shadow: inset 0 -2px 0 var(--tc), inset 0 -4px 0 tr
 .doc-facts dt { font-weight: 700; color: #4a4439; }
 .doc-facts dd { margin: 0; }
 .doc-list { margin: 0.4rem 0; padding-left: 1.3rem; }
+.doc-quote { margin: 0.7rem 2em 0.9rem; }
+.doc-quote p { margin: 0 0 0.5em; }
+.doc-quote p:last-child { margin-bottom: 0; }
+.sheet.is-print .doc-quote { text-align: justify; }
 .doc-break { text-align: center; margin: 1rem 0; }
 .doc-figure { margin: 0.8rem 0; }
 .doc-figure img { max-width: 100%; max-height: 22rem; display: block; border-radius: 3px; }
@@ -2032,6 +2036,11 @@ button.look-add:hover { border-color: var(--gold); background: var(--gold-glow);
 .about-maker-name { color: var(--text); font-weight: 600; }
 .about-free { margin: 0 0 0.4rem; }
 .about-licences { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: 0 0 1rem; }
+.about-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 1.4rem; margin: 0 0 1rem; }
+.about-facts dt { color: var(--muted); }
+.about-facts dd { margin: 0; min-width: 0; user-select: text; }
+.about-folder { display: block; overflow-wrap: anywhere; color: var(--muted); font-size: 0.88rem; }
+.about-copyright { margin: 0.4rem 0 0; font-size: 0.88rem; }
 .about-licences .link-button:disabled { color: var(--muted); cursor: default; text-decoration: none; }
 /* A licence or the open-source notices, read over About or the library. */
 .modal-backdrop.text-backdrop { z-index: 60; }

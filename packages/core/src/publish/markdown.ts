@@ -47,8 +47,11 @@ export function toMarkdown(doc: Doc, imageHref: (file: string) => string = (f) =
         out.push('* * *', '');
         break;
       case 'list':
-        for (const i of b.items) out.push(`- ${i}`);
+        b.items.forEach((x, i) => out.push(`${b.start === undefined ? '-' : `${b.start + i}.`} ${x}`));
         out.push('');
+        break;
+      case 'quote':
+        out.push(b.paras.map((p) => p.split('\n').map((l) => `> ${l}`).join('  \n')).join('\n>\n'), '');
         break;
       case 'image':
         // A map's heading names it already: no caption line.

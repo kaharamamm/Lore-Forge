@@ -10,6 +10,7 @@ import { join, relative, resolve, isAbsolute } from 'node:path';
 import type { HistoryChange, HistorySnapshot, HistoryVersion } from '../shared/api.ts';
 import { t } from '../shared/i18n.ts';
 import { BookHistory, samePath, type Pending, type SnapshotReason, type Task } from './history.ts';
+import { withBookLock } from '@lore-forge/core/node';
 import { onOwnChange } from './watch.ts';
 
 const AUTO_MS = 20 * 60_000;
@@ -70,7 +71,7 @@ export async function finishTask(dir: string, p: Pending, label: string): Promis
 }
 
 export function undoTask(dir: string, task: string, force: boolean): Promise<{ conflicts: string[]; changed: string[] }> {
-  return historyOf(dir).undo(task, force);
+  return withBookLock(dir, () => historyOf(dir).undo(task, force));
 }
 
 let current: string | null = null;
@@ -96,6 +97,6 @@ export function registerHistory(data: () => string): void {
   ipcMain.handle('historyKeep', async (_e, dir: string, label?: string): Promise<HistorySnapshot | null> => historyOf(dir).snapshot('manual' as SnapshotReason, label));
   ipcMain.handle('historyRestore', async (_e, dir: string, id: string, paths: string[] | null, label: string): Promise<string[]> => {
     notBusy(dir);
-    return historyOf(dir).restore(id, paths ?? undefined, label);
+    return withBookLock(dir, () => historyOf(dir).restore(id, paths ?? undefined, label));
   });
 }

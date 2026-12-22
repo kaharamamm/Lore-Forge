@@ -15,6 +15,9 @@ export const SOURCE = 'https://github.com/kaharamamm/Lore-Forge';
 /** The licence's name and version, from the first line of LICENSE (the file decides, so a new version needs no code change). */
 const licenceName = (texts: AboutTexts | null): string => texts?.licence?.split('\n')[0]?.trim() || 'MCVC Games License';
 
+/** Where to write for permissions and security reports, from NOTICE. */
+const contactOf = (texts: AboutTexts | null): string | undefined => /^Contact.*?(\S+@\S+)\s*$/m.exec(texts?.notice ?? '')?.[1];
+
 /** The texts About shows, read once per window (they only change with a new build). */
 let cached: Promise<AboutTexts> | null = null;
 function useAboutTexts(): AboutTexts | null {
@@ -79,6 +82,9 @@ export function AboutDialog({ onClose, onTour }: { onClose: () => void; onTour?:
   const close = useRef<HTMLButtonElement>(null);
   const texts = useAboutTexts();
   const [reading, setReading] = useState<Reading>(null);
+  const [folder, setFolder] = useState('');
+  useEffect(() => void window.lore.settings().then((s) => setFolder(s.worldsDir), () => undefined), []);
+  const contact = contactOf(texts);
   useEffect(() => {
     close.current?.focus();
     // Escape closes a licence being read first, and About only after.
@@ -114,10 +120,16 @@ export function AboutDialog({ onClose, onTour }: { onClose: () => void; onTour?:
               </div>
             </div>
           </div>
-          <p class="about-free muted">{t('Free to use for any purpose. Your worlds stay plain Markdown files on your disk, and they are yours.')}</p>
+          <p class="about-free muted">{t('Free to use for any purpose, also for books and games you sell. You may read its code; changing, copying or selling Lore-Forge needs permission.')}</p>
           <p class="about-licences"><LicenceButtons texts={texts} onRead={setReading} /></p>
+          <dl class="about-facts">
+            <dt>{t('Your books')}</dt>
+            <dd>{t('Plain Markdown files on your computer, and they are yours.')}{folder && <span class="about-folder">{folder}</span>}</dd>
+            {contact && <><dt>{t('Contact')}</dt><dd>{contact}</dd></>}
+          </dl>
           <UpdatesSection />
           {onTour && <p class="about-tour-line"><button type="button" class="ghost small about-tour" onClick={onTour}><Icon name="direction-signs" /> {t('Take the tour')}</button> <span class="muted">{t('A short walk through Lore-Forge with the sample world.')}</span></p>}
+          <p class="about-copyright muted">© 2026 MCVC Games · Ahmet Kadir Zengin</p>
         </div>
       </section>
       {reading && <TextDialog title={reading.title} text={reading.text} lang={reading.lang} onClose={() => setReading(null)} />}

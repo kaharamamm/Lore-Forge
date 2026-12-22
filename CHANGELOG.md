@@ -7,9 +7,19 @@ All notable changes to Lore-Forge are listed here. The format follows [Keep a Ch
 ### Added
 
 - **Undo after deleting.** Deleting an entry or a chapter shows a note with **Undo**, which puts it back as it was, with the warnings you had marked as intended for it.
+- **Quotes and numbered lists.** Lines that start with `>` come out as a quote, set in from both sides, and two or more numbered lines in a row (`1.`, `2.`) as a numbered list: in the PDF, the Word file, the e-book, the website, the Markdown copy and the preview. They were printed as typed. A single line that starts with a number ("1920. ...") stays a sentence.
+
+### Changed
+
+- **Writing a chapter together with another program.** When an AI app or a text editor changes the chapter or entry you are typing in, the two are now put together paragraph by paragraph, and the caret stays where you are. If both of you changed the same paragraph, yours stays, a note says so, and the other version is in **History**.
+- **About** also shows where your books are, the contact address and what the licence allows, in plain words.
+- Lore-Forge runs on Electron 45.8.
 
 ### Fixed
 
+- Lore-Forge and the AI apps connected to it now wait for each other when they save the same book, so neither can write over what the other saved a moment before. What a text editor writes into a file during a save is noticed too.
+- A connected AI app no longer writes over what a text editor saved in the same file while the AI was changing it.
+- On a busy or slow computer the Word file no longer loses its cover picture.
 - Closing Lore-Forge, or going back to the library, right after another program (an AI app, a text editor) changed the same chapter or entry could lose the last words you typed. Both changes are now kept. If the page does not answer in time, Lore-Forge asks before it closes.
 - **Replace all** no longer undoes what another program changed in a chapter a moment before.
 - Saving a PDF no longer writes over a Markdown file of your own that has the same name. The PDF's Markdown copy then gets a number: "novel 2.md".
@@ -20,10 +30,12 @@ All notable changes to Lore-Forge are listed here. The format follows [Keep a Ch
 - A folder whose name ends in ".md", or the hidden files macOS leaves on a USB drive, no longer stop a book from opening or show up as chapters.
 - A book on a drive that is not connected comes back to the shelf when the drive does.
 - Settings and the list of recent books are kept in two copies, so a damaged file no longer resets them.
+- **Settings** opened right after a change no longer shows the value from before it.
 - If the window stops working, Lore-Forge offers to open it again with your book.
 - A 3D model can be renamed by its capitals alone ("cube" to "Cube").
 - A number as the book's title or author in `world.json` no longer stops the export.
 - AI apps can export into a folder with a dot in its name.
+- **Open-source licences** lists every part Lore-Forge ships, each with its licence text. Preact, React Flow, d3, auto-animate and the Cinzel font were missing from it.
 
 ## [1.3.1] - 2026-12-21
 

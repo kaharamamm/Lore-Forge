@@ -1,9 +1,12 @@
 /**
  * Changes made outside the app (an AI assistant through `lore mcp`, a text editor, git) while the user's own edits
  * are still waiting to be saved. A three-way merge keeps both: against what both sides started from (the file as the
- * app last read or wrote it), each side keeps what only it changed, and where both changed the same field, the
- * user's edit wins. Files the user is not editing simply take what is on disk.
+ * app last read or wrote it), each side keeps what only it changed: field by field, and paragraph by paragraph in
+ * the text (text-merge.ts). Where both changed the same field or paragraph, the user's edit wins. Files the user is
+ * not editing take what is on disk, except that a file written from a version older than the user's last save (an
+ * editor that had it open) does not take that save back.
  */
+import { distance, mergeText } from './text-merge.ts';
 import { parseChapter, parseEntry, parseIntended, parseStoryIgnored, sortChapters, type Entry, type IntendedMark, type StoryChapter, type StoryIgnore, type World } from '@lore-forge/core';
 
 type Value = unknown;
@@ -52,8 +55,18 @@ export function mergeKeyed<T>(base: readonly T[], ours: readonly T[], theirs: re
   return out;
 }
 
+/** An entry or a chapter: merge3 for its fields, and its text paragraph by paragraph. */
+function mergeFile<T extends { body: string }>(base: T | undefined, ours: T, theirs: T): { value: T; lost: boolean } {
+  const value = merge3<T>(base, ours, theirs) ?? ours;
+  if (!base) return { value, lost: ours.body !== theirs.body };
+  const text = mergeText(base.body, ours.body, theirs.body);
+  return { value: { ...value, body: text.text }, lost: text.lost };
+}
+
 export interface LiveMerge {
   world: World;
+  /** Files in which both sides changed the same paragraph: the user's is in the world, the other one only on disk. */
+  lost: string[];
   /** Entries, chapters and lists that mix the user's and the outside edits: they are written again. */
   rewrite: { entries: Entry[]; chapters: StoryChapter[]; intended: boolean; ignored: boolean };
 }
@@ -61,9 +74,21 @@ export interface LiveMerge {
 /**
  * The world after files changed on disk. `cur` is what the app shows (with unsaved edits), `fresh` the world read
  * again, `changed` the paths that changed outside the app, `unsaved` the paths with edits not written yet, and
- * `base` gives a file's content as the app last read or wrote it.
+ * `base` gives a file's content as the app last read or wrote it, `older` the ones from before the app's saves of the
+ * last moments, and `raw` the file's content now: another program may have started from the text before such a save,
+ * so the version nearest to what it wrote is the one both sides are compared with.
  */
-export function mergeLive(cur: World, fresh: World, changed: ReadonlySet<string>, unsaved: ReadonlySet<string>, base: (path: string) => string | undefined): LiveMerge {
+export function mergeLive(cur: World, fresh: World, changed: ReadonlySet<string>, unsaved: ReadonlySet<string>, base: (path: string) => string | undefined, older: (path: string) => readonly string[] = () => [], raw: (path: string) => string | undefined = () => undefined): LiveMerge {
+  const lost: string[] = [];
+  const startOf = (path: string, now: string | undefined): string | undefined => {
+    const known = base(path);
+    const from = older(path);
+    if (known === undefined || now === undefined || !from.length) return known;
+    // As near as the last save: then what the save changed is not in it, so it started before that save.
+    return [...from, known].map((text) => ({ text, d: distance(text, now) })).reduce((a, b) => (b.d < a.d ? b : a)).text;
+  };
+  /** Exactly the text from before the last save: put back on purpose, or an old copy saved again. It cannot be told. */
+  const back = (path: string, was: string | undefined): boolean => was !== undefined && was !== base(path) && raw(path) === was;
   const rewrite: LiveMerge['rewrite'] = { entries: [], chapters: [], intended: false, ignored: false };
   const curById = new Map(cur.entries.map((e) => [e.id, e]));
   const freshById = new Map(fresh.entries.map((e) => [e.id, e]));
@@ -75,12 +100,14 @@ export function mergeLive(cur: World, fresh: World, changed: ReadonlySet<string>
     const path = cur.files[id] ?? fresh.files[id]!;
     let next: Entry | undefined;
     if (!changed.has(path) && !(theirs && changed.has(fresh.files[id]!))) next = ours ?? theirs;
-    else if (ours && unsaved.has(path)) {
-      // Edited here and changed outside: both edits stay. Deleted outside while being edited: the edit wins.
-      const was = base(path);
-      const merged = theirs ? (merge3<Entry>(was ? parseEntry(was).entry : undefined, ours, theirs) ?? ours) : ours;
-      next = merged;
-      if (!same(merged, theirs)) rewrite.entries.push(merged);
+    else if (ours && (unsaved.has(path) || (theirs && older(path).length))) {
+      // Edited here (now, or saved a moment ago) and changed outside: both edits stay. Deleted outside while being
+      // edited: the edit wins.
+      const was = startOf(path, raw(path));
+      const merged = theirs && (unsaved.has(path) || was !== base(path)) ? mergeFile<Entry>(was ? parseEntry(was).entry : undefined, ours, theirs) : { value: theirs ?? ours, lost: false };
+      next = merged.value;
+      if (merged.lost || back(path, was)) lost.push(path);
+      if (!same(next, theirs)) rewrite.entries.push(next);
     } else next = theirs;
     if (!next) continue;
     entries.push(next);
@@ -96,11 +123,12 @@ export function mergeLive(cur: World, fresh: World, changed: ReadonlySet<string>
     const theirs = freshCh.get(file);
     let next: StoryChapter | undefined;
     if (!changed.has(file)) next = ours ?? theirs;
-    else if (ours && unsaved.has(file)) {
-      const was = base(file);
-      const merged = theirs ? (merge3<StoryChapter>(was ? parseChapter(was, file).chapter : undefined, ours, theirs) ?? ours) : ours;
-      next = merged;
-      if (!same(merged, theirs)) rewrite.chapters.push(merged);
+    else if (ours && (unsaved.has(file) || (theirs && older(file).length))) {
+      const was = startOf(file, raw(file));
+      const merged = theirs && (unsaved.has(file) || was !== base(file)) ? mergeFile<StoryChapter>(was ? parseChapter(was, file).chapter : undefined, ours, theirs) : { value: theirs ?? ours, lost: false };
+      next = merged.value;
+      if (merged.lost || back(file, was)) lost.push(file);
+      if (!same(next, theirs)) rewrite.chapters.push(next);
     } else next = theirs;
     if (next) story.push(next);
   }
@@ -127,5 +155,5 @@ export function mergeLive(cur: World, fresh: World, changed: ReadonlySet<string>
     story: sortChapters(story),
     storyIgnored: ignored.value,
   };
-  return { world, rewrite };
+  return { world, lost, rewrite };
 }

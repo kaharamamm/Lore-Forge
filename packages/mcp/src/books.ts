@@ -10,19 +10,54 @@ import YAML from 'yaml';
 import {
   analyzeStory, applyFields, bodyLinks, calendarProblems, chapterDate, chapterPath, chapterStatus, check, cleanCoverSettings, customFields, DATE_FORMATS_HINT, fieldKey, parseCustomFields,
   DEFAULT_STATUS, DETAIL_FIELDS, ENTRY_TYPES, entryPath, findMap, idKey, isStoryFact, LIFECYCLE, lookAt, lookImages, lookVisual, lookWhen, mapModel, newEntryId, newLookId, newMapId, PICTURE_VIEW, picturePrompt, pinNumber, withoutPin,
-  normalizeName, parseEntry, proposalEntry, relationFits, relationKind, serializeEntry, slugify, sortChapters, splitFrontMatter, storyBook, TRIMS,
+  normalizeName, parseEntry, parseWorld, proposalEntry, relationFits, relationKind, serializeEntry, slugify, sortChapters, splitFrontMatter, storyBook, TRIMS,
   TYPE_LABELS, TYPE_SINGULAR, wordCount, WorldIndex, worldCodex,
   insertPicture, pictureLine, proseOnly, scenePrompt, STORY_PICTURES_FOLDER, withArtStyle, type SceneBrief,
   type Calendar, type ChapterStatus, type CustomField, type Entry, type EntryType, type FactRef, type Look, type MapPin, type ParsedDate, type Place, type Proposal, type Relation, type StoryChapter,
   type TrimSize, type Warning, type World, type WorldCoverSettings, type WorldMap,
 } from '@lore-forge/core';
 import {
-  createWorld, duplicateWorld, listModels, loadWorld, moveModels, saveChapter, saveEntry, saveIntended, saveStoryIgnored, uniqueWorldDir,
+  CHANGED_OUTSIDE, createWorld, duplicateWorld, listModels, moveModels, readWorldFiles, saveChapter as putChapter, saveEntry as putEntry, saveIntended as putIntended,
+  saveStoryIgnored as putStoryIgnored, uniqueWorldDir, withBookLock, writeChecked, writeWhole,
 } from '@lore-forge/core/node';
 import { writeDocx, writeEpub, writePublication } from '@lore-forge/pdf';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { sniffImage } from './images.ts';
 import type { Library } from './library.ts';
+
+/** A change to a book while it runs: what it read, file by file, and how many files it has written. */
+interface Change {
+  read: Map<string, string>;
+  loaded: boolean;
+  wrote: number;
+}
+const held = new AsyncLocalStorage<ReadonlyMap<string, Change>>();
+const queues = new Map<string, Promise<unknown>>();
+const fileKey = (path: string): string => resolve(path).toLowerCase();
+
+/** The book, and for a running change what each file held (put below refuses to write over anything newer). */
+export async function loadWorld(dir: string): Promise<World> {
+  const files = await readWorldFiles(dir);
+  const change = held.getStore()?.get(fileKey(dir));
+  if (change) {
+    change.read = new Map(files.map((f) => [fileKey(join(dir, f.path)), f.content]));
+    change.loaded = true;
+  }
+  return parseWorld(files);
+}
+/** How a running change writes a file of the book: only over what it read. */
+const put = (dir: string) => async (file: string, data: string): Promise<void> => {
+  const change = held.getStore()?.get(fileKey(dir));
+  const known = change?.read.get(fileKey(file));
+  if (!change || (known === undefined && !change.loaded)) return writeWhole(file, data);
+  await writeChecked(file, data, known ?? null);
+  change.read.set(fileKey(file), data);
+  change.wrote++;
+};
+const saveEntry = (dir: string, entry: Entry, path?: string): ReturnType<typeof putEntry> => putEntry(dir, entry, path, put(dir));
+export const saveChapter = (dir: string, chapter: StoryChapter): ReturnType<typeof putChapter> => putChapter(dir, chapter, put(dir));
+const saveIntended = (dir: string, marks: Parameters<typeof putIntended>[1]): ReturnType<typeof putIntended> => putIntended(dir, marks, put(dir));
+const saveStoryIgnored = (dir: string, ignored: Parameters<typeof putStoryIgnored>[1]): ReturnType<typeof putStoryIgnored> => putStoryIgnored(dir, ignored, put(dir));
 
 export type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -47,10 +82,13 @@ export interface BookPatch {
 }
 
 async function readManifestRaw(dir: string): Promise<Obj> {
-  return JSON.parse(await readFile(join(dir, 'world.json'), 'utf8')) as Obj;
+  const file = join(dir, 'world.json');
+  const text = await readFile(file, 'utf8');
+  held.getStore()?.get(fileKey(dir))?.read.set(fileKey(file), text);
+  return JSON.parse(text) as Obj;
 }
 async function writeManifestRaw(dir: string, raw: Obj): Promise<void> {
-  await writeFile(join(dir, 'world.json'), JSON.stringify(raw, null, 2) + '\n', 'utf8');
+  await put(dir)(join(dir, 'world.json'), JSON.stringify(raw, null, 2) + '\n');
 }
 
 /** Shallow merge where null (or an empty string) removes a key. */
@@ -1224,19 +1262,29 @@ async function placeChapterPictureNow(dir: string, chapterFile: string, at: numb
 
 // ------------------------------------------------------------------------------------------------ one change at a time
 
-const held = new AsyncLocalStorage<ReadonlySet<string>>();
-const queues = new Map<string, Promise<unknown>>();
-
 /**
  * Runs `fn` when no other change to the same book is running: every change reads the book, changes it and writes it
- * back, so two at once (an AI calling tools in parallel) would lose one of them. A change that makes another change
- * to the same book (edit_chapter writing the chapter) runs it straight away.
+ * back, so two at once (an AI calling tools in parallel, or the app saving what the user types) would lose one of
+ * them. A change that makes another change to the same book (edit_chapter writing the chapter) runs it straight away.
+ * A program that does not wait for others (a text editor) may still save a file between the reading and the writing:
+ * the change then starts over with what is there now.
  */
 export function withBook<T>(dir: string, fn: () => Promise<T>): Promise<T> {
-  const key = resolve(dir).toLowerCase();
+  const key = fileKey(dir);
   const mine = held.getStore();
   if (mine?.has(key)) return fn();
-  const run = (queues.get(key) ?? Promise.resolve()).then(() => held.run(new Set([...(mine ?? []), key]), fn));
+  const attempt = async (): Promise<T> => {
+    for (let tries = 0; ; tries++) {
+      const change: Change = { read: new Map(), loaded: false, wrote: 0 };
+      try {
+        return await held.run(new Map([...(mine ?? []), [key, change]]), fn);
+      } catch (e) {
+        if (!(e as Error).message?.startsWith(CHANGED_OUTSIDE)) throw e;
+        if (change.wrote || tries >= 4) throw new Error('Another program changed the book while this was being saved, so only a part of it may be in. Read the book again and send what is missing.');
+      }
+    }
+  };
+  const run = (queues.get(key) ?? Promise.resolve()).then(() => withBookLock(dir, attempt));
   const tail = run.then(() => undefined, () => undefined);
   queues.set(key, tail);
   void tail.then(() => { if (queues.get(key) === tail) queues.delete(key); });

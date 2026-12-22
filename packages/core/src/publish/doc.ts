@@ -27,7 +27,10 @@ export type Block =
   /** A front-matter page of a print book, always on its own page. */
   | { kind: 'front'; role: FrontRole; lines: string[] }
   | { kind: 'facts'; rows: [label: string, value: string][] }
-  | { kind: 'list'; items: string[] }
+  /** With `start` a numbered list, counted from there; without it, bullets. */
+  | { kind: 'list'; items: string[]; start?: number }
+  /** A passage set in from both sides (lines starting with ">"), one text per paragraph. */
+  | { kind: 'quote'; paras: string[] }
   /** A scene break: a line of its own such as "* * *" in the story, set as a centred mark with space around it. */
   | { kind: 'break' }
   /**
@@ -189,7 +192,7 @@ export function docSheets(blocks: readonly Block[]): Block[][] {
   return out.filter((s) => s.length);
 }
 
-/** First unstyled paragraph after each chapter opener gets the drop cap (sub-headings and date lines may come first). */
+/** First unstyled paragraph after each chapter opener gets the drop cap (sub-headings, date lines and a quote may come first). */
 export function markDropCaps(blocks: Block[]): Block[] {
   let waiting = false;
   return blocks.map((b) => {
@@ -213,14 +216,62 @@ export function resolveLinks(text: string, ix: WorldIndex): string {
 }
 
 /**
- * Markdown body -> blocks: paragraphs, `#` headings (level 3), `-`/`*` lists, and a picture for each picture line
- * (`![caption](path)` on a line of its own, see story-pictures.ts). Links resolved to names.
+ * Markdown body -> blocks: paragraphs, `#` headings (level 3), `-`/`*` lists, numbered lists (`1.` or `1)`), quotes
+ * (`>`), and a picture for each picture line (`![caption](path)` on a line of its own, see story-pictures.ts). Links
+ * resolved to names. A numbered list has at least two numbers in a row: one number alone is how a sentence may start
+ * ("1. Dünya Savaşı" in Turkish). A year ("1914. ...") never starts one.
  */
 /** A line that only breaks a scene: "* * *", "***", "- - -", "~~~", "###" (three or more of one kind of mark). */
 export const SCENE_BREAK = /^\s*([*#~=_-])(?:\s*\1){2,}\s*$/;
 
+const QUOTED = /^\s*(?:>\s?)+/;
+const NUMBERED = /^\s*(\d{1,3})[.)]\s+(\S.*)$/;
+
 export function bodyBlocks(body: string, ix: WorldIndex): Block[] {
   const out: Block[] = [];
+  /** Numbered lines standing alone, as typed: a list only when the next number follows (settled at the end). */
+  const alone = new Map<Block, string>();
+  /** A paragraph's lines: its quoted lines and its numbered ones are blocks of their own, the rest is prose. */
+  const marked = (lines: string[]): void => {
+    let plain: string[] = [];
+    const settle = (): void => { if (plain.length) out.push({ kind: 'para', text: plain.join('\n') }); plain = []; };
+    for (let i = 0; i < lines.length;) {
+      let end = i;
+      while (end < lines.length && QUOTED.test(lines[end]!)) end++;
+      const quoted = lines.slice(i, end).map((l) => l.replace(QUOTED, '').trimEnd()).join('\n').split(/\n{2,}/).map((p) => p.replace(/^\n+|\n+$/g, '')).filter((p) => p);
+      if (quoted.length) {
+        settle();
+        const last = out[out.length - 1];
+        // Quoted paragraphs with an empty line between them are one quote.
+        if (last?.kind === 'quote') last.paras.push(...quoted);
+        else out.push({ kind: 'quote', paras: quoted });
+        i = end;
+        continue;
+      }
+      const first = NUMBERED.exec(lines[i]!);
+      const items = first ? [first[2]!] : [];
+      for (end = i + 1; first && end < lines.length; end++) {
+        const next = NUMBERED.exec(lines[end]!);
+        if (!next || Number(next[1]) !== Number(first[1]) + items.length) break;
+        items.push(next[2]!);
+      }
+      // After other lines of the same paragraph a list starts at 1: a line of prose may begin with any number.
+      if (first && (items.length > 1 ? !plain.length || first[1] === '1' : lines.length === 1)) {
+        settle();
+        const list: Block = { kind: 'list', items, start: Number(first[1]) };
+        const last = out[out.length - 1];
+        if (last?.kind === 'list' && last.start !== undefined && last.start + last.items.length === list.start) {
+          last.items.push(...items);
+          alone.delete(last);
+        } else {
+          if (items.length === 1) alone.set(list, lines[i]!);
+          out.push(list);
+        }
+        i += items.length;
+      } else plain.push(lines[i++]!);
+    }
+    settle();
+  };
   const prose = (part: string): void => {
     for (const chunk of resolveLinks(part, ix).split(/\n\s*\n/)) {
       const text = chunk.replace(/^\n+|\s+$/g, '');
@@ -229,7 +280,7 @@ export function bodyBlocks(body: string, ix: WorldIndex): Block[] {
       if (lines.length === 1 && SCENE_BREAK.test(text)) out.push({ kind: 'break' });
       else if (lines.length === 1 && /^#{1,6}\s/.test(text)) out.push({ kind: 'heading', level: 3, text: text.replace(/^#+\s*/, '') });
       else if (lines.every((l) => /^\s*[-*+]\s+/.test(l))) out.push({ kind: 'list', items: lines.map((l) => l.replace(/^\s*[-*+]\s+/, '')) });
-      else out.push({ kind: 'para', text });
+      else marked(lines);
     }
   };
   const text = body.replace(/\r\n/g, '\n');
@@ -241,7 +292,7 @@ export function bodyBlocks(body: string, ix: WorldIndex): Block[] {
     at = p.end;
   }
   prose(text.slice(at));
-  return out;
+  return out.map((b) => (alone.has(b) ? { kind: 'para', text: alone.get(b)! } : b));
 }
 
 /** Date with its era always spelled out, e.g. "1920 AS", "c. 200 OK". */

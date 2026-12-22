@@ -24,7 +24,10 @@ Where Lore-Forge stands and what comes next, so work can resume without earlier 
 
 ## How saving stays safe
 
-- Every write says what the file held when the edit began. If another program changed it since, the write is refused (`CHANGED_OUTSIDE`), the file is read, both changes are merged (`merge.ts`) and written again. `flush()` in `app.tsx` returns true only when nothing is left waiting (`settle.ts`); closing, exporting, deleting and Replace all depend on that answer.
+- Every write says what the file held when the edit began. If another program changed it since, the write is refused (`CHANGED_OUTSIDE`), the file is read, both changes are merged (`merge.ts`) and written again. Text is merged paragraph by paragraph (`text-merge.ts`); for a paragraph both sides changed the user's stays and the other version goes to the book's history. `flush()` in `app.tsx` returns true only when nothing is left waiting (`settle.ts`); closing, exporting, deleting and Replace all depend on that answer.
+- The app and `lore mcp` take turns on a book with a small lock file in its folder (`.lore-forge.lock`, `withBookLock` in core's `node.ts`), there only while a change is being written. A lock whose owner no longer runs is taken over; one that stays busy for 45 seconds makes the change fail, to be tried again. Where no lock can be made, the change goes on without one.
+- `writeChecked` (core's `node.ts`), used by the app and by `lore mcp`, writes only over the content the change started from. It keeps a second name (a hard link) for the file it replaces until the new one is in place, so a program that wrote into the file right after the check is noticed and its text comes back.
+- For a moment after a save, a file from outside may have been made from the text before it: the merge compares with the version nearest to what came in.
 - `world.json` is changed only through `changeWorldFile` in `main.ts`: one change at a time, on the newest content.
 - Settings and the recent list go through `json-file.ts`: written whole, with a second copy that is used when the first is damaged.
 - A change to many files, or a delete, goes through `changeMany`: the book is kept in its history first, and the note offers Undo.
@@ -44,9 +47,8 @@ The smoke run prints `SMOKE OK {...}` or `SMOKE FAIL ...` and takes four to six 
 
 ## Open work
 
-- **Exports:** quotes (`> text`) and numbered lists in a chapter are printed as typed.
-- **Merging:** when you and another program change the same chapter's text at once, your text wins and the other version is not merged paragraph by paragraph.
-- **Electron:** 45.1; a newer 45 is out.
+- **Saving:** a foreign program that swaps a whole file (or, on a USB stick without hard links, writes into it) in the instant between the app's last check and its own save, well under a millisecond, is not noticed. Node has no call that closes this. Lore-Forge's own programs are not affected (they share a lock).
+- **Word:** the numbers of a numbered list are text with a hanging indent, not Word's automatic numbering, because the manuscript import does not read that numbering.
 
 - **Trailer.** A 67-second trailer for 1.3.0 is made but not in the repository; the owner uploads it, then the README gets its link.
 - **Link preview.** `docs/media/lore-forge-social-v1.3.0.png` has to be set by hand in the GitHub repository's settings (Social preview).

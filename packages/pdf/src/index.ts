@@ -551,15 +551,36 @@ class Layout {
     this.pdf.y += this.t.size * 0.8;
   }
 
-  private list(items: string[]): void {
-    for (const item of items) {
+  /** Bullets, or with `start` numbers: these end at one edge, so the texts start at one edge too. */
+  private list(items: string[], start?: number): void {
+    const mark = (i: number): string => (start === undefined ? '•' : `${start + i}.`);
+    this.font('r').fontSize(this.t.size);
+    const markW = start === undefined ? 0 : Math.max(...items.map((_, i) => this.pdf.widthOfString(mark(i))));
+    const indent = start === undefined ? 14 : markW + 8;
+    // Print paragraphs have no space between them: the list needs its own.
+    if (this.trim) this.space(4);
+    items.forEach((item, i) => {
       this.room(this.t.size * 2);
       const y = this.pdf.y;
-      this.font('r').fontSize(this.t.size).fillColor(this.t.accent).text('•', this.left + 2, y, { width: 10, lineBreak: false });
-      this.runs(item, { x: this.left + 14, y, width: this.width - 14 });
+      this.font('r').fontSize(this.t.size).fillColor(this.t.accent);
+      const x = start === undefined ? this.left + 2 : this.left + 2 + markW - this.pdf.widthOfString(mark(i));
+      this.pdf.text(mark(i), x, y, { lineBreak: false });
+      this.runs(item, { x: this.left + indent, y, width: this.width - indent });
       this.pdf.y += 2;
-    }
+    });
     this.pdf.y += 4;
+  }
+
+  /** A quote: set in from both sides, with a little space around it. */
+  private quote(paras: string[]): void {
+    const inset = this.t.size * 2;
+    this.space(this.t.size * 0.6);
+    paras.forEach((p, i) => {
+      if (i) this.space(this.t.size * 0.5);
+      this.room(this.t.size * 3);
+      this.runs(this.trim ? hyphenate(p, this.langOf(p)) : p, { x: this.left + inset, width: this.width - 2 * inset, align: this.trim || this.t.justify ? 'justify' : 'left' });
+    });
+    this.pdf.y += this.t.size * 0.9;
   }
 
   private note(text: string): void {
@@ -684,7 +705,8 @@ class Layout {
         this.pdf.y += this.doc.kind === 'book' ? 7 : 5;
         return;
       case 'facts': this.afterPara = false; return this.facts(b.rows);
-      case 'list': this.afterPara = false; return this.list(b.items);
+      case 'list': this.afterPara = false; return this.list(b.items, b.start);
+      case 'quote': this.afterPara = false; return this.quote(b.paras);
       case 'break': this.afterPara = false; return this.sceneBreak();
       case 'image': this.afterPara = false; return this.image(b);
       case 'prompt': return this.prompt(b);
@@ -884,6 +906,7 @@ function printableDoc(doc: Doc, has: HasGlyph): Doc {
       case 'heading': case 'para': return { ...b, text: t(b.text) };
       case 'facts': return { ...b, rows: b.rows.map(([k, v]) => [t(k), t(v)]) };
       case 'list': return { ...b, items: b.items.map(t) };
+      case 'quote': return { ...b, paras: b.paras.map(t) };
       case 'break': return b;
       case 'image': return { ...b, caption: t(b.caption), details: b.details.map(t) };
       case 'prompt': return { ...b, label: t(b.label), text: t(b.text) };
@@ -904,7 +927,8 @@ function docChars(doc: Doc): Set<string> {
       case 'heading': add(b.text); if (b.stamp) add(b.stamp); break;
       case 'para': add(b.text); break;
       case 'facts': b.rows.forEach(([k, v]) => { add(k); add(v); }); break;
-      case 'list': b.items.forEach(add); break;
+      case 'list': b.items.forEach(add); if (b.start !== undefined) add('0123456789.'); break;
+      case 'quote': b.paras.forEach(add); break;
       case 'break': break;
       case 'image': add(b.caption); b.details.forEach(add); break;
       case 'prompt': add(b.label); add(b.text); break;

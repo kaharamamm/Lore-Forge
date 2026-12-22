@@ -1,3 +1,4 @@
+import { moveCaret } from '../text-merge.ts';
 import { Fragment, type ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { bodyLinks, LIFECYCLE, MentionMatcher, proseOnly, statusOf, TYPE_SINGULAR, WorldIndex, type Entry, type Mention, type World } from '@lore-forge/core';
@@ -136,6 +137,16 @@ export function ProseEditor({ id, world, value, exclude, onInput, onOpen, fill, 
   const wrap = useRef<HTMLDivElement>(null);
   const [popup, setPopup] = useState<Popup | null>(null);
   const card = useRef<HTMLDivElement>(null);
+  // Text that came in from outside while the user is typing here (merge.ts): the browser would put the caret at the
+  // end, so it goes back to its own line. While this draws, the box still has the text the user sees.
+  const box = area.current;
+  const typing = box && document.activeElement === box && box.value !== value ? { text: box.value, from: box.selectionStart, to: box.selectionEnd, top: box.scrollTop } : null;
+  useLayoutEffect(() => {
+    const el = area.current;
+    if (!el || !typing || el.value === typing.text) return;
+    el.setSelectionRange(moveCaret(typing.text, el.value, typing.from), moveCaret(typing.text, el.value, typing.to));
+    el.scrollTop = typing.top;
+  }, [value]);
   // Keep the card on screen: above the name when there is no room below, and shifted left at the window's edge.
   useLayoutEffect(() => {
     const el = card.current;

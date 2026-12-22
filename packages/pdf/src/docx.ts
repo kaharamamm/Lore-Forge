@@ -205,7 +205,15 @@ function sections(doc: Doc, worldDir: string, pageH: number, textW: number): Sec
         afterPara = false;
         break;
       case 'list':
-        push(...b.items.map((t) => new Paragraph({ indent: { left: 360, hanging: 240 }, children: [new TextRun({ text: '• ' }), ...runs(t)] })));
+        // The numbers are text, like the bullets: Lore-Forge's own Word import (and other simple readers) keep them.
+        if (b.start !== undefined) {
+          const wide = 240 + 120 * String(b.start + b.items.length - 1).length;
+          push(...b.items.map((t, i) => new Paragraph({ indent: { left: 120 + wide, hanging: wide }, children: [new TextRun({ text: `${b.start! + i}.\t` }), ...runs(t)] })));
+        } else push(...b.items.map((t) => new Paragraph({ indent: { left: 360, hanging: 240 }, children: [new TextRun({ text: '• ' }), ...runs(t)] })));
+        afterPara = false;
+        break;
+      case 'quote':
+        push(...b.paras.map((t, i) => new Paragraph({ alignment: AlignmentType.JUSTIFIED, indent: { left: 480, right: 480 }, spacing: { before: i ? 100 : 140, after: i === b.paras.length - 1 ? 200 : 0 }, children: runs(t) })));
         afterPara = false;
         break;
       case 'facts':

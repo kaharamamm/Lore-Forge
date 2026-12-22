@@ -1,7 +1,9 @@
 /** Node-only helpers for reading and writing world folders. The main entry point stays free of fs. */
-import { chmod, copyFile, cp, mkdir, readdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { basename, extname, join, relative, sep } from 'node:path';
+import { access, chmod, copyFile, cp, link, mkdir, readdir, readFile, realpath, rename, rm, rmdir, stat, utimes, writeFile } from 'node:fs/promises';
+import { constants, existsSync } from 'node:fs';
+import { hostname } from 'node:os';
+import { randomBytes } from 'node:crypto';
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { INTENDED_FILE, MANIFEST_FILE, parseWorld, serializeEntry, serializeIntended, serializeManifest, entryPath, type WorldFile } from './parse.ts';
 import { SCHEMA_VERSION, TYPE_FOLDERS, type Calendar, type Entry, type IntendedMark, type StoryChapter, type StoryIgnore, type World, type WorldManifest, type WorldCoverSettings } from './types.ts';
 import { calendarProblems } from './calendar.ts';
@@ -49,25 +51,214 @@ export async function loadWorld(dir: string): Promise<World> {
   return parseWorld(await readWorldFiles(dir));
 }
 
-export async function saveEntry(dir: string, entry: Entry, path = entryPath(entry)): Promise<string> {
+/** The file a write goes to (a link's own target), and the rights the new file must have. A read-only file is refused. */
+async function writable(file: string): Promise<{ full: string; mode?: number }> {
+  await mkdir(dirname(file), { recursive: true });
+  const full = await realpath(file).catch(() => file);
+  if (process.platform === 'win32' || !existsSync(full)) return { full };
+  await access(full, constants.W_OK);
+  return { full, mode: (await stat(full)).mode & 0o777 };
+}
+
+/** Another program holds the file or its folder: Windows does not let it be replaced, but writing into it may work. */
+const isHeld = (e: unknown): boolean => ['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '');
+
+/** Written whole: a temporary file next to it, then a rename, so a crash never leaves half a file, and nobody reads one. */
+export async function writeWhole(file: string, data: string | Uint8Array): Promise<void> {
+  const { full, mode } = await writable(file);
+  const tmp = `${full}.${process.pid}.${randomBytes(3).toString('hex')}.tmp`;
+  try {
+    await writeFile(tmp, data);
+    if (mode !== undefined) await chmod(tmp, mode);
+    await rename(tmp, full);
+  } catch (e) {
+    await rm(tmp, { force: true }).catch(() => undefined);
+    // Any other failure (a full disk) is passed on: writing in place then would leave the file cut short.
+    if (isHeld(e) && existsSync(dirname(full))) await writeFile(full, data);
+    else throw e;
+  }
+}
+
+/** The start of the message of a write refused because the file changed meanwhile (see writeChecked). */
+export const CHANGED_OUTSIDE = 'CHANGED_OUTSIDE';
+
+/**
+ * Writes a file someone may be editing. `expect` is the content the edit started from (null: the file must not exist
+ * yet; undefined: whatever is there). A file changed since is not written over: the write is refused, and whoever
+ * asked for it reads the file again. `known` accepts other contents too, and `before` runs right before the new
+ * content goes in.
+ * It goes to a temporary file that is then moved into place, so a crash or a power cut never leaves half a file. The
+ * file it replaces keeps a second name until that is done: when another program wrote to it between the check and the
+ * move, it is put back and the write is refused like any other. (One that swaps the whole file in that instant, well
+ * under a millisecond, is not seen; nor is any on a disk without second names, such as a USB stick.)
+ */
+export async function writeChecked(file: string, content: string, expect?: string | null, o: { known?: (text: string) => boolean; before?: () => void } = {}): Promise<void> {
+  const { full, mode } = await writable(file);
+  const name = `${full}.${process.pid}.${randomBytes(3).toString('hex')}`;
+  const tmp = `${name}.tmp`;
+  const old = `${name}.old.tmp`;
+  const refused = (): Error => new Error(`${CHANGED_OUTSIDE}: ${file}`);
+  const read = async (path: string): Promise<string | null> => {
+    try {
+      return await readFile(path, 'utf8');
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+      return null;
+    }
+  };
+  // Asked last, just before the new content goes in: the less time between, the less can come in between.
+  const check = async (): Promise<string | null> => {
+    let now = await read(full);
+    if (expect === undefined || now === expect || now === content || (now !== null && o.known?.(now))) return now;
+    // The other program may be in the middle of writing it: half a file must not be taken for the whole.
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      const next = await read(full);
+      if (next === now) break;
+      now = next;
+    }
+    throw refused();
+  };
+  try {
+    await writeFile(tmp, content, 'utf8');
+    if (mode !== undefined) await chmod(tmp, mode);
+    const second = expect !== undefined && (await link(full, old).then(() => true, () => false));
+    const now = await check();
+    o.before?.();
+    await rename(tmp, full);
+    if (second && (await read(old)) !== now && (await read(full)) === content) {
+      await rename(old, full);
+      throw refused();
+    }
+  } catch (e) {
+    await rm(tmp, { force: true }).catch(() => undefined);
+    if (!isHeld(e)) throw e;
+    await check();
+    o.before?.();
+    await writeFile(full, content, 'utf8');
+  } finally {
+    await rm(old, { force: true }).catch(() => undefined);
+  }
+}
+
+/** In a book's folder while one Lore-Forge program changes it: the app, `lore mcp` (an AI app) and `lore` run side by side. */
+export const LOCK_FILE = '.lore-forge.lock';
+/** Without a sign of life for this long, a lock's owner has ended without taking it away. */
+const LOCK_DEAD_MS = 4000;
+/** The same while a program with its number still runs on this computer: it may only be held up. */
+const LOCK_STUCK_MS = 30_000;
+const LOCK_BEAT_MS = 1000;
+/** Waiting for others: past this the change is refused, and can be tried again. */
+const LOCK_WAIT_MS = 45_000;
+const lockQueues = new Map<string, Promise<unknown>>();
+
+/**
+ * Runs `change` while no other Lore-Forge program changes the same book: reading a file and writing it back are then
+ * one step for all of them. Not for a change inside another one (it would wait for itself). In a folder where no lock
+ * can be made the change just runs.
+ */
+export function withBookLock<T>(dir: string, change: () => Promise<T>): Promise<T> {
+  const key = process.platform === 'win32' ? resolve(dir).toLowerCase() : resolve(dir);
+  const run = (lockQueues.get(key) ?? Promise.resolve()).then(async () => {
+    const release = await takeLock(join(dir, LOCK_FILE));
+    try {
+      return await change();
+    } finally {
+      await release();
+    }
+  });
+  const tail = run.then(() => undefined, () => undefined);
+  lockQueues.set(key, tail);
+  void tail.then(() => { if (lockQueues.get(key) === tail) lockQueues.delete(key); });
+  return run;
+}
+
+/** Whether the program that made a lock on this computer still runs; undefined when that cannot be told from here. */
+function ownerRuns(owner: string): boolean | undefined {
+  const m = /^(.*)\/(\d+)\/\w+$/.exec(owner);
+  if (!m || m[1] !== hostname()) return undefined;
+  try {
+    process.kill(Number(m[2]), 0); // sends nothing: it only asks
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+}
+
+async function takeLock(file: string): Promise<() => Promise<void>> {
+  const id = randomBytes(6).toString('hex');
+  const mine = `${hostname()}/${process.pid}/${id}`;
+  const gone = (path: string): Promise<void> => rm(path, { force: true, maxRetries: 5, retryDelay: 20 }).catch(() => undefined);
+  /** What the lock is now: whose, and when its owner last said it is still there. */
+  const look = async (path: string): Promise<{ owner: string; mark: string } | undefined> => {
+    try {
+      const [owner, s] = await Promise.all([readFile(path, 'utf8'), stat(path)]);
+      return { owner, mark: `${owner} ${s.mtimeMs}` };
+    } catch {
+      return undefined;
+    }
+  };
+  let seen: string | undefined;
+  // Time spent waiting, added up in small steps: a computer that slept meanwhile did not wait.
+  let waited = 0;
+  let quiet = 0;
+  let last = Date.now();
+  for (let refused = 0; ;) {
+    try {
+      await writeFile(file, mine, { flag: 'wx' });
+      // A long change (a whole book put back) says once a second that it is still going.
+      const beat = setInterval(() => { const now = new Date(); utimes(file, now, now).catch(() => undefined); }, LOCK_BEAT_MS);
+      beat.unref();
+      return async () => {
+        clearInterval(beat);
+        if ((await look(file))?.owner === mine) await gone(file);
+      };
+    } catch (e) {
+      // Not there and still refused: the folder is read-only or gone, and the change goes on without a lock. Windows
+      // also says so for a moment while a lock goes away.
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST' && ++refused > 5) return async () => undefined;
+    }
+    const step = Math.min(Math.max(Date.now() - last, 0), 200);
+    last = Date.now();
+    waited += step;
+    quiet += step;
+    const now = await look(file);
+    if (now?.mark !== seen) {
+      seen = now?.mark;
+      quiet = 0;
+    }
+    const runs = now && ownerRuns(now.owner);
+    if (now && (runs === false || quiet > (runs ? LOCK_STUCK_MS : LOCK_DEAD_MS))) {
+      // Moved aside first, so of two programs waiting only one takes it away. A new lock caught that way goes back.
+      const aside = `${file}.${id}.tmp`;
+      if (await rename(file, aside).then(() => true, () => false)) {
+        if ((await look(aside))?.owner !== now.owner) await link(aside, file).catch(() => undefined);
+        await gone(aside);
+      }
+    } else if (waited > LOCK_WAIT_MS) throw new Error('Another Lore-Forge program is still changing this book. Try again in a moment.');
+    await new Promise((r) => setTimeout(r, 5 + Math.random() * 15));
+  }
+}
+
+export async function saveEntry(dir: string, entry: Entry, path = entryPath(entry), write: (file: string, data: string) => Promise<void> = writeWhole): Promise<string> {
   const full = join(dir, path);
   await mkdir(join(full, '..'), { recursive: true });
-  await writeFile(full, serializeEntry(entry), 'utf8');
+  await write(full, serializeEntry(entry));
   return path;
 }
 
-export async function saveChapter(dir: string, chapter: StoryChapter): Promise<void> {
+export async function saveChapter(dir: string, chapter: StoryChapter, write: (file: string, data: string) => Promise<void> = writeWhole): Promise<void> {
   const full = join(dir, chapter.file);
   await mkdir(join(full, '..'), { recursive: true });
-  await writeFile(full, serializeChapter(chapter), 'utf8');
+  await write(full, serializeChapter(chapter));
 }
 
-export async function saveStoryIgnored(dir: string, ignored: StoryIgnore[]): Promise<void> {
-  await writeFile(join(dir, STORY_IGNORED_FILE), serializeStoryIgnored(ignored), 'utf8');
+export async function saveStoryIgnored(dir: string, ignored: StoryIgnore[], write: (file: string, data: string) => Promise<void> = writeWhole): Promise<void> {
+  await write(join(dir, STORY_IGNORED_FILE), serializeStoryIgnored(ignored));
 }
 
-export async function saveIntended(dir: string, intended: IntendedMark[]): Promise<void> {
-  await writeFile(join(dir, INTENDED_FILE), serializeIntended(intended), 'utf8');
+export async function saveIntended(dir: string, intended: IntendedMark[], write: (file: string, data: string) => Promise<void> = writeWhole): Promise<void> {
+  await write(join(dir, INTENDED_FILE), serializeIntended(intended));
 }
 
 /** Create a new, empty world folder with a default calendar. */
@@ -131,7 +322,7 @@ export async function duplicateWorld(src: string, parent: string, name: string):
   const clean = name.trim() || `${manifest.name} (copy)`;
   const dest = uniqueWorldDir(parent, clean);
   await mkdir(parent, { recursive: true });
-  await cp(src, dest, { recursive: true, errorOnExist: true, force: false, filter: (f) => !['.git', '.trash'].includes(basename(f)) });
+  await cp(src, dest, { recursive: true, errorOnExist: true, force: false, filter: (f) => !['.git', '.trash', LOCK_FILE].includes(basename(f)) });
   await makeWritable(dest);
   // Only the name and id change. The cover keeps every setting, and what its generated colours, emblem and stars
   // come from (the original's id, unless it was a copy itself), so the copy looks exactly like the original.

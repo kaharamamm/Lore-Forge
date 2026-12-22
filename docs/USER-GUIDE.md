@@ -26,7 +26,7 @@ The start screen is a bookcase. Every world is a book: a 3D spine with its title
   Language, display and spelling changes apply at once and are remembered; the folder and the sample are saved with **Save**.
 - **Patch notes** lists what changed in each version, newest first, from the changelog that comes with the app (it works offline). When the updater has found a newer version, its notes show on top.
 - **Connect AI** connects Lore-Forge to an AI app (Claude Desktop, Claude Code or Codex when they are on the computer, or another app through **Copy the settings**). You can then ask the assistant to write a story in Lore-Forge, and it writes the whole book here. **Pictures** sets up the image service it uses: OpenAI, Google Gemini or xAI Grok with your own API key, or **ChatGPT (Codex)**, which needs no key: the Codex app on your computer draws the pictures on your ChatGPT plan. See [AI assistants](MCP.md).
-- **About** lists the credits and licences, and has **Updates** (see [Updates](#updates)).
+- **About** shows who made Lore-Forge, its licence and the open-source parts' licences, where your books are and the contact address, and has **Updates** (see [Updates](#updates)).
 
 Behind the shelf is a quiet animated scene (light through a window, dust, runes, candles and embers). It pauses while the window is hidden and stays still with the system's reduced-motion setting.
 
@@ -99,6 +99,8 @@ Both are pan-and-zoom maps (drag to pan, Ctrl/⌘+scroll or pinch to zoom, Fit t
 ### Story (Ctrl+4)
 
 A manuscript space for the whole story, written chapter by chapter, with a word count per chapter and in total. Chapters are saved as `story/NN-slug.md`. **New chapter** under the chapter list adds one at the end. The open chapter's arrows move it up or down, and the bin beside them deletes it (after asking; the note that follows has **Undo**).
+
+A line of its own with `* * *` breaks a scene. Lines that start with `>` are a quote (a letter, a saying, a line at the head of a chapter), and two or more numbered lines in a row (`1.`, `2.`) are a numbered list; every export sets them that way. If an AI app or another program changes the chapter while you write in it, both changes are kept, paragraph by paragraph. Where both changed the same paragraph, yours stays and the other version is in **History**.
 
 **Board** (above the chapter list) shows the story as a planning board: a card for each chapter with its title, date, point of view (a character), what happens in it, and how far it is: **Idea**, **Draft**, **Revised** or **Done**. A chapter without a status counts as an idea until it has text, and as a draft once it has. Drag a card by its grip to move the chapter, or press the arrow keys on the grip. **Plan a chapter** adds a card for a chapter you have not written yet, and **Write** opens a card's chapter. Under the cards, **Who is in which chapter** has a row for each character and a mark for each chapter that names them or is told from their point of view. A character who is in three chapters or more and then missing for a long stretch is noted (*Not seen after chapter 6*), unless they died. A mark opens the chapter where the character is named, and Back returns to the board.
 

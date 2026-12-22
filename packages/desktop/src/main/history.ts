@@ -8,6 +8,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { writeWhole } from '@lore-forge/core/node';
 
 /** Why a snapshot was taken. */
 export type SnapshotReason = 'open' | 'auto' | 'ask' | 'restore' | 'undo' | 'manual';
@@ -110,23 +111,6 @@ const same = (a: Manifest, b: Manifest): boolean => {
 };
 const info = (s: Snapshot): SnapshotInfo => ({ id: s.id, at: s.at, reason: s.reason, ...(s.label ? { label: s.label } : {}), count: s.count });
 
-/** Written whole: a temporary file next to it, then a rename, so a crash never leaves half a file. */
-export async function writeWhole(file: string, data: string | Buffer): Promise<void> {
-  await mkdir(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${randomBytes(3).toString('hex')}.tmp`;
-  try {
-    await writeFile(tmp, data);
-    await rename(tmp, file);
-  } catch (e) {
-    await rm(tmp, { force: true }).catch(() => undefined);
-    // A file another program holds open cannot be replaced on Windows: write it in place instead. Any other failure (a
-    // full disk) is passed on: writing in place then would leave the file cut short.
-    const code = (e as NodeJS.ErrnoException).code;
-    if ((code === 'EPERM' || code === 'EBUSY' || code === 'EACCES') && existsSync(dirname(file))) await writeFile(file, data);
-    else throw e;
-  }
-}
-
 /** The name or title in a Markdown file's front matter, if it has one. */
 export function frontName(text: string): string | undefined {
   const head = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
@@ -141,6 +125,8 @@ export class BookHistory {
   readonly root: string;
   /** The book's files at the last look: their hashes stay good while size and time stay the same. */
   private known: Manifest = {};
+  /** When `known` was read. */
+  private knownAt = 0;
   /** Ask AI tasks begun and not finished yet. */
   private readonly running = new Set<Pending>();
   private chain: Promise<unknown> = Promise.resolve();
@@ -164,6 +150,7 @@ export class BookHistory {
   /** The book's files now; with `keep`, every content not stored yet is stored. */
   private async scan(keep: boolean): Promise<Manifest> {
     const out: Manifest = {};
+    const at = Date.now();
     for await (const rel of bookFiles(this.dir)) {
       let st;
       try {
@@ -174,7 +161,8 @@ export class BookHistory {
       if (st.size > MAX_FILE) continue;
       const m = Math.round(st.mtimeMs);
       const was = this.known[rel];
-      if (was && was.s === st.size && was.m === m && (!keep || existsSync(this.blob(was.h)))) {
+      // A file changed just before it was read may have changed again with the same time (USB sticks keep two seconds).
+      if (was && was.s === st.size && was.m === m && this.knownAt - m > 3000 && (!keep || existsSync(this.blob(was.h)))) {
         out[rel] = was;
         continue;
       }
@@ -189,6 +177,7 @@ export class BookHistory {
       out[rel] = { h, s: st.size, m };
     }
     this.known = out;
+    this.knownAt = at;
     return out;
   }
 

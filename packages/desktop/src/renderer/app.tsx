@@ -54,6 +54,8 @@ const SAVE_DELAY_MS = 400;
 const SAVE_RETRY_MS = 3000;
 /** How the main process refuses to write over (or delete) a version another program saved meanwhile (api.ts). */
 const CHANGED_OUTSIDE = /CHANGED_OUTSIDE/;
+/** For this long after a save, a file another program writes may still be made from the text before that save. */
+const JUST_SAVED_MS = 2500;
 /** Story analysis waits this long after the last keystroke in a chapter. */
 const STORY_DELAY_MS = 300;
 /** Pause in typing in an entry after which the story analysis runs again. */
@@ -277,6 +279,11 @@ export function App() {
   /** Files changed outside the app that are waiting to be read again (a read was already under way). */
   const liveWanted = useRef<Set<string> | null>(null);
 
+  /** The app's saves of the last moments: the content each started from, and when (oldest first). */
+  const justSaved = useRef(new Map<string, { was: string; at: number }[]>());
+  const beforeSaves = (path: string): string[] => (justSaved.current.get(path) ?? []).filter((s) => performance.now() - s.at < JUST_SAVED_MS).map((s) => s.was);
+  /** Outside versions already put in the history because the user's edit of the same paragraph stayed. */
+  const setAside = useRef<{ key: string; over: boolean; done: Promise<void> } | null>(null);
   /**
    * Opens (or reads again) a world. `changed` makes it a live update after files changed outside the app (an AI
    * assistant writing through `lore mcp`, an editor, git): the view and selection stay, only the changed pictures
@@ -297,7 +304,31 @@ export function App() {
         }
         // Waiting to be written, or being written right now: either way the user's version is not settled on disk.
         const unsaved = new Set([...pendingPath.current.values(), ...writingPath.current.values()]);
-        const merged = mergeLive(worldRef.current, w, new Set(changed), unsaved, (p) => known.current.get(p));
+        const merged = mergeLive(worldRef.current, w, new Set(changed), unsaved, (p) => known.current.get(p), beforeSaves, (p) => read.find((f) => f.path === p)?.content);
+        // The same paragraph changed on both sides: the user's stays, and the other one, which only the file has, goes
+        // into the history before the merged text is written.
+        const other = merged.lost.map((p) => `${p}\n${read.find((f) => f.path === p)?.content ?? ''}`).join('\n');
+        if (other && (setAside.current?.key !== other || !setAside.current.over)) {
+          // A second read of the same change waits for the same snapshot: the merged text is not written before it.
+          if (setAside.current?.key === other) {
+            await setAside.current.done;
+            return open(d, changed);
+          }
+          const names = merged.lost.map((p) => w.story?.find((c) => c.file === p)?.title || w.entries.find((e) => w.files[e.id] === p)?.name || p).join(', ');
+          const aside: NonNullable<typeof setAside.current> = {
+            key: other,
+            over: false,
+            done: window.lore.historyKeep(d, t('Another program’s version of “{name}”', { name: names })).catch(() => null).then((kept) => {
+              aside.over = true;
+              toasts.push({ tone: 'info', text: kept
+                ? t('Another program changed the same paragraph of “{name}”. Yours stays; the other one is in History.', { name: names })
+                : t('Another program changed the same paragraph of “{name}”. Yours stays.', { name: names }) });
+            }),
+          };
+          setAside.current = aside;
+          await aside.done;
+          return open(d, changed);
+        }
         w = merged.world;
         for (const f of read) if (changed.includes(f.path)) known.current.set(f.path, f.content);
         for (const p of changed) if (!read.some((f) => f.path === p)) known.current.delete(p);
@@ -320,6 +351,7 @@ export function App() {
         setPreview(null);
         dirRef.current = d;
         edits.current.clear();
+        justSaved.current.clear();
       }
       if (changed) forgetImageFiles(d, changed);
       else forgetImages();
@@ -368,18 +400,26 @@ export function App() {
           window.dispatchEvent(new Event('resize'));
           await tick(250);
           for (const an of document.getAnimations()) if (an.effect instanceof KeyframeEffect && an.effect.target instanceof Element && an.effect.target.closest(boxSel) && Number.isFinite(an.effect.getComputedTiming().endTime)) an.finish();
-          const box = $(boxSel);
-          const main = $(mainSel);
-          if (!box || !main) { bad.push(`${width}x${height}: ${box ? mainSel : boxSel} is gone`); continue; }
-          const r = box.getBoundingClientRect();
-          const m = main.getBoundingClientRect();
-          const hit = document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2);
-          if (!inView(r)) bad.push(`${width}x${height}: the popup (${px(r)}) is not inside the window`);
-          if (!inView(m) || m.width < 4 || m.height < 4 || !hit || !(main.contains(hit) || hit.contains(main))) bad.push(`${width}x${height}: ${mainSel} (${px(m)}) is not visible and clickable (${hit?.className || hit?.tagName})`);
-          if ((document.scrollingElement?.scrollTop ?? 0) !== 0) bad.push(`${width}x${height}: the page scrolled`);
-          // Centred on both axes (within 2px), and a comfortable width for its size.
-          if (opts.centred && (Math.abs(r.left + r.width / 2 - innerWidth / 2) > 2 || Math.abs(r.top + r.height / 2 - innerHeight / 2) > 2)) bad.push(`${width}x${height}: the popup (${px(r)}) is not centred`);
-          if (opts.width && (r.width < opts.width[0] || r.width > opts.width[1])) bad.push(`${width}x${height}: the popup is ${Math.round(r.width)}px wide, not ${opts.width[0]}-${opts.width[1]}`);
+          const faults = (): string[] => {
+            const bad: string[] = [];
+            const box = $(boxSel);
+            const main = $(mainSel);
+            if (!box || !main) { bad.push(`${width}x${height}: ${box ? mainSel : boxSel} is gone`); return bad; }
+            const r = box.getBoundingClientRect();
+            const m = main.getBoundingClientRect();
+            const hit = document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2);
+            if (!inView(r)) bad.push(`${width}x${height}: the popup (${px(r)}) is not inside the window`);
+            if (!inView(m) || m.width < 4 || m.height < 4 || !hit || !(main.contains(hit) || hit.contains(main))) bad.push(`${width}x${height}: ${mainSel} (${px(m)}) is not visible and clickable (${hit?.className || hit?.tagName})`);
+            if ((document.scrollingElement?.scrollTop ?? 0) !== 0) bad.push(`${width}x${height}: the page scrolled`);
+            // Centred on both axes (within 2px), and a comfortable width for its size.
+            if (opts.centred && (Math.abs(r.left + r.width / 2 - innerWidth / 2) > 2 || Math.abs(r.top + r.height / 2 - innerHeight / 2) > 2)) bad.push(`${width}x${height}: the popup (${px(r)}) is not centred`);
+            if (opts.width && (r.width < opts.width[0] || r.width > opts.width[1])) bad.push(`${width}x${height}: the popup is ${Math.round(r.width)}px wide, not ${opts.width[0]}-${opts.width[1]}`);
+            return bad;
+          };
+          // A popup places itself again a frame after its content changed size, and on a busy computer a frame takes
+          // a while: it gets up to three seconds to come to rest, then every condition has to hold.
+          await until(() => faults().length === 0);
+          bad.push(...faults());
         }
         await window.lore.smokeResize(was[0], was[1]);
         await until(() => innerWidth === was[0] && innerHeight === was[1], 2000);
@@ -2271,9 +2311,10 @@ export function App() {
             expect(!/game-icons|CC BY|MIT licence/i.test($('.about')!.textContent ?? ''), 'About credits no icon makers and no longer says MIT');
             await until(() => !$<HTMLButtonElement>('.about .about-notices')!.disabled);
             expect(/MCVC Games License/.test($('.about .about-licence')!.textContent ?? ''), 'the licence button is named from LICENSE');
+            expect(/@/.test($('.about .about-facts')?.textContent ?? '') && !!$('.about .about-folder') && /© \d{4} MCVC Games/.test($('.about .about-copyright')?.textContent ?? ''), 'About names the contact, the folder of the books and the copyright');
             $<HTMLButtonElement>('.about .about-notices')!.click();
             expect(await until(() => !!$('.text-dialog')), 'Open-source licences opens the notices');
-            expect(/three|electron-updater/.test($('.text-dialog-text')!.textContent ?? '') && /\(\d+ parts\)/.test($('#text-dialog-title')!.textContent ?? ''), 'the notices list the open-source parts and count them');
+            expect(['preact', '@xyflow/react', 'd3-zoom', 'three', '@fontsource/cinzel', 'electron-updater', 'onnxruntime-node'].every((p) => $('.text-dialog-text')!.textContent!.includes(`\n${p} `)) && /\(\d+ parts\)/.test($('#text-dialog-title')!.textContent ?? ''), 'the notices list the open-source parts and count them');
             dom['notices'] = Number(/\((\d+) parts\)/.exec($('#text-dialog-title')!.textContent ?? '')?.[1] ?? 0);
             window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
             expect(await until(() => !$('.text-dialog')) && !!$('.about'), 'Escape closes the notices and leaves About open');
@@ -2760,7 +2801,11 @@ export function App() {
     const expect = known.current.has(path) ? known.current.get(path)! : null;
     return async (): Promise<void> => {
       await window.lore.writeFile(d, path, content, expect);
-      if (dirRef.current === d) known.current.set(path, content);
+      if (dirRef.current !== d) return;
+      known.current.set(path, content);
+      const now = performance.now();
+      const saves = (justSaved.current.get(path) ?? []).filter((s) => now - s.at < JUST_SAVED_MS);
+      if (expect !== null) justSaved.current.set(path, [...saves, { was: expect, at: now }]);
     };
   };
 
@@ -3133,6 +3178,7 @@ export function App() {
       if (words.place && (await window.lore.readWorld(d)).some((f) => f.path === words.place)) {
         throw new Error(t('Something new has its place now. The deleted one is in History.'));
       }
+      justSaved.current.clear();
       const changed = await window.lore.historyRestore(d, id, paths, words.label);
       if (words.place && !changed.includes(words.place)) throw new Error(t('History has no copy of it.'));
       toasts.push({ tone: 'ok', text: words.undone });
@@ -3397,6 +3443,7 @@ export function App() {
     pending.current.clear();
     pendingPath.current.clear();
     known.current.clear();
+    justSaved.current.clear();
     edits.current.clear();
     setWorld(null);
     setDir(null);
@@ -3591,6 +3638,12 @@ export function App() {
 
   if (!world || !dir) return <Fragment key={lang}><StartScreen onOpen={(d) => { setFresh(null); void open(d); }} error={loadError} onTour={startTour} highlight={fresh} />{overlays}</Fragment>;
 
+  /** What the history brings back is what the user asked for: the last save is not held against it. */
+  const beforeRestore = async (): Promise<boolean> => {
+    const ok = await flush();
+    justSaved.current.clear();
+    return ok;
+  };
   /** An export is made from the files: with an edit that could not be saved it would quietly be an older book. */
   const saveFirst = async (): Promise<void> => {
     if (!(await flush())) throw new Error(t('Some changes could not be saved first, so nothing was exported. Try again in a moment.'));
@@ -3838,7 +3891,7 @@ export function App() {
         </div>
         <div id="side-ask" role="tabpanel" aria-labelledby="side-tab-ask" hidden={side !== 'ask'}>
           <AskAiPanel dir={dir} world={world} shown={side === 'ask'} focusKey={askFocus} onRunning={setAsking} onOpen={openEntry}
-            beforeChange={() => flush()} onRestored={(files) => { if (files.length) void open(dir, files); }} about={askAbout} onAbout={setAskAbout}
+            beforeChange={beforeRestore} onRestored={(files) => { if (files.length) void open(dir, files); }} about={askAbout} onAbout={setAskAbout}
             onOpenChapter={(title) => {
               const ch = story.find((c) => c.title.trim().toLowerCase() === title.trim().toLowerCase());
               if (ch) transition(() => { setChapterFile(ch.file); setReveal(undefined); setView('story'); });
@@ -3867,7 +3920,7 @@ export function App() {
       {appSettings && <AppSettings onClose={() => setAppSettings(false)} />}
       {historyFor && (
         <HistoryDialog dir={dir} world={world} entryId={historyFor.entryId} busy={asking} onClose={() => setHistoryFor(null)} onOpen={openEntry}
-          beforeChange={() => flush()} onRestored={(files) => { if (files.length) void open(dir, files); }} />
+          beforeChange={beforeRestore} onRestored={(files) => { if (files.length) void open(dir, files); }} />
       )}
       {shareOpen && <ShareDialog onChoose={(kind) => void shareAs(kind)} onClose={() => setShareOpen(false)} />}
       {replacing && (

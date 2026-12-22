@@ -1,14 +1,14 @@
 /** Edge cases found in the December 2026 bug hunt, through the MCP tools: each test is one fault that is now fixed. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createWorld, loadWorld } from '@lore-forge/core/node';
-import { exportBook } from '../src/books.ts';
+import { exportBook, loadWorld as loadBook, saveChapter as saveBookChapter, withBook } from '../src/books.ts';
 import { createServer } from '../src/server.ts';
 import { connectToml, tomlConnected } from '../src/clients.ts';
 
@@ -162,4 +162,25 @@ test('an export into a folder with a dot in its name goes inside it', async () =
   const next = await exportBook(dir, { kind: 'story-book', format: 'epub', output: `${join(root, 'v1.3')}/` });
   assert.equal(next['file'], join(root, 'v1.3', 'dots-book.epub'), 'a folder that is not there yet');
   await rm(root, { recursive: true });
+});
+
+test('a text editor saving a chapter while edit_chapter works on it: both changes stay', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lf-mcp-clash-'));
+  mkdirSync(join(dir, 'story'));
+  writeFileSync(join(dir, 'world.json'), JSON.stringify({ schemaVersion: 1, id: 'w', name: 'W', calendar: { eras: [{ id: 'AS', name: 'After', start: 1 }], defaultEra: 'AS' } }));
+  const file = join(dir, 'story', '01-one.md');
+  const chapter = (body: string): string => `---\ntitle: One\norder: 1\n---\n\n${body}\n`;
+  writeFileSync(file, chapter('The well was dry.\n\nShe left.'));
+  let runs = 0;
+  await withBook(dir, async () => {
+    const world = await loadBook(dir);
+    // The editor saves right after the book was read, the first time only.
+    if (!runs++) writeFileSync(file, chapter('The well was full.\n\nShe left.'));
+    const ch = world.story![0]!;
+    await saveBookChapter(dir, { ...ch, body: ch.body.replace('She left.', 'She stayed.') });
+  });
+  assert.equal(runs, 2, 'it started over with the new text');
+  const text = readFileSync(file, 'utf8');
+  assert.ok(text.includes('The well was full.') && text.includes('She stayed.'), text);
+  rmSync(dir, { recursive: true, force: true });
 });

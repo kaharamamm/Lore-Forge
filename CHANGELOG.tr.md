@@ -7,9 +7,19 @@ Lore-Forge'daki tüm önemli değişiklikler burada listelenir. Biçim [Keep a C
 ### Eklenenler
 
 - **Sildikten sonra geri al.** Bir kaydı ya da bölümü sildiğinizde çıkan nottaki **Geri al**, onu olduğu gibi geri getiriyor; onun için bilerek yapıldı diye işaretlediğiniz uyarılar da geri geliyor.
+- **Alıntılar ve numaralı listeler.** `>` ile başlayan satırlar iki yandan içeri alınmış bir alıntı olarak, art arda gelen iki ya da daha çok numaralı satır (`1.`, `2.`) numaralı liste olarak çıkıyor: PDF'te, Word dosyasında, e-kitapta, web sitesinde, Markdown kopyasında ve önizlemede. Önceden yazıldığı gibi basılıyordu. Sayıyla başlayan tek bir satır ("1. Dünya Savaşı ...") cümle olarak kalıyor.
+
+### Değişenler
+
+- **Bir bölümü başka bir programla birlikte yazmak.** Bir yapay zekâ uygulaması ya da metin düzenleyici, yazmakta olduğunuz bölümü veya kaydı değiştirirse ikisi artık paragraf paragraf birleştiriliyor ve imleç yerinde kalıyor. İkiniz de aynı paragrafı değiştirdiyseniz sizinki kalıyor, bir not bunu söylüyor ve diğer sürüm **Geçmiş**'te duruyor.
+- **Hakkında** artık kitaplarınızın nerede olduğunu, iletişim adresini ve lisansın neye izin verdiğini de sade bir dille gösteriyor.
+- Lore-Forge artık Electron 45.8 ile çalışıyor.
 
 ### Düzeltilenler
 
+- Lore-Forge ve ona bağlı yapay zekâ uygulamaları aynı kitabı kaydederken artık birbirini bekliyor; hiçbiri diğerinin az önce kaydettiğinin üzerine yazamıyor. Bir metin düzenleyicinin kayıt sırasında dosyaya yazdığı da fark ediliyor.
+- Bağlı bir yapay zekâ uygulaması, bir dosyayı değiştirirken metin düzenleyicinin aynı dosyaya kaydettiğinin üzerine artık yazmıyor.
+- Yoğun ya da yavaş bir bilgisayarda Word dosyası artık kapak resmini kaybetmiyor.
 - Başka bir program (bir yapay zekâ uygulaması, bir metin düzenleyici) aynı bölümü ya da kaydı değiştirdikten hemen sonra Lore-Forge'u kapatmak veya kütüphaneye dönmek, yazdığınız son kelimeleri kaybettirebiliyordu. Artık iki değişiklik de kalıyor. Sayfa zamanında yanıt vermezse Lore-Forge kapanmadan önce soruyor.
 - **Hepsini değiştir**, başka bir programın bölümde az önce yaptığı değişikliği artık geri almıyor.
 - PDF kaydetmek, aynı adı taşıyan kendi Markdown dosyanızın üzerine artık yazmıyor. PDF'in Markdown kopyası bu durumda numara alıyor: "roman 2.md".
@@ -20,10 +30,12 @@ Lore-Forge'daki tüm önemli değişiklikler burada listelenir. Biçim [Keep a C
 - Adı ".md" ile biten bir klasör ya da macOS'un USB belleklerde bıraktığı gizli dosyalar artık kitabın açılmasını engellemiyor ve bölüm gibi görünmüyor.
 - Takılı olmayan bir sürücüdeki kitap, sürücü takılınca rafa geri dönüyor.
 - Ayarlar ve son kitapların listesi iki kopya olarak tutuluyor; bozulan bir dosya artık onları sıfırlamıyor.
+- Bir değişiklikten hemen sonra açılan **Ayarlar** artık önceki değeri göstermiyor.
 - Pencere çalışmayı durdurursa Lore-Forge onu kitabınızla birlikte yeniden açmayı öneriyor.
 - Bir 3B modelin adında yalnızca büyük ve küçük harfler değiştirilebiliyor ("cube" yerine "Cube").
 - `world.json` içinde kitabın başlığının ya da yazarının sayı olması artık dışa aktarmayı durdurmuyor.
 - Yapay zekâ uygulamaları, adında nokta olan bir klasöre dışa aktarabiliyor.
+- **Açık kaynak lisansları**, Lore-Forge ile gelen her bileşeni lisans metniyle birlikte listeliyor. Preact, React Flow, d3, auto-animate ve Cinzel yazı tipi listede eksikti.
 
 ## [1.3.1] - 2026-12-21
 

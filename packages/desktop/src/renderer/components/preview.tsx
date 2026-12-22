@@ -130,7 +130,11 @@ function BlockView({ b, dir, doc, i }: { b: Block; dir: string; doc: Doc; i: num
         </dl>
       );
     case 'break': return <p class="doc-break" aria-hidden="true">*&#8195;*&#8195;*</p>;
-    case 'list': return <ul class="doc-list">{b.items.map((t, j) => <li key={j}><Inline text={t} /></li>)}</ul>;
+    case 'list': {
+      const items = b.items.map((t, j) => <li key={j}><Inline text={t} /></li>);
+      return b.start === undefined ? <ul class="doc-list">{items}</ul> : <ol class="doc-list" start={b.start}>{items}</ol>;
+    }
+    case 'quote': return <blockquote class="doc-quote">{b.paras.map((t, j) => <p key={j}><Inline text={t} /></p>)}</blockquote>;
     case 'image':
       // A map: its places numbered on the picture, and listed by number under it.
       if (b.pins) return (

@@ -51,7 +51,7 @@ h1, h2, h3 { line-height: 1.25; page-break-after: avoid; break-after: avoid; }
 h1.chapter { margin: 2.5em 0 1.2em; text-align: center; font-size: 1.5em; }
 h1.chapter .label { display: block; margin-bottom: 0.4em; font-size: 0.6em; font-weight: normal; letter-spacing: 0.15em; text-transform: uppercase; }
 p { margin: 0; text-indent: 1.3em; }
-p.first, h1 + p, h2 + p, h3 + p, figure + p, p.break + p { text-indent: 0; }
+p.first, h1 + p, h2 + p, h3 + p, figure + p, p.break + p, blockquote + p, blockquote p, ul + p, ol + p { text-indent: 0; }
 p.break { margin: 1em 0; text-indent: 0; text-align: center; }
 p.first::first-letter { float: left; font-size: 3em; line-height: 0.85; padding: 0.05em 0.08em 0 0; }
 p.stamp { margin: -0.6em 0 1.5em; text-align: center; text-indent: 0; font-size: 0.85em; font-style: italic; }
@@ -65,6 +65,8 @@ figcaption { font-size: 0.85em; font-style: italic; }
 .front-dedication, .front-epigraph { font-style: italic; }
 .cover { margin: 0; padding: 0; text-align: center; }
 .cover img { max-width: 100%; max-height: 100vh; }
+blockquote { margin: 1em 2em; }
+blockquote p + p { margin-top: 0.5em; }
 ul, ol { margin: 0.6em 0 0.6em 1.4em; padding: 0; }
 dl { margin: 0.6em 0; }
 dt { font-weight: bold; }
@@ -149,7 +151,12 @@ export async function renderEpub(doc: Doc, worldDir: string, options: EpubOption
       }
       case 'para': add(`<p${b.dropCap ? ' class="first"' : ''}>${inline(b.text)}</p>`); return;
       case 'break': add('<p class="break">*&#8195;*&#8195;*</p>'); return;
-      case 'list': add(`<ul>${b.items.map((x) => `<li>${inline(x)}</li>`).join('')}</ul>`); return;
+      case 'list': {
+        const items = b.items.map((x) => `<li>${inline(x)}</li>`).join('');
+        add(b.start === undefined ? `<ul>${items}</ul>` : `<ol${b.start === 1 ? '' : ` start="${b.start}"`}>${items}</ol>`);
+        return;
+      }
+      case 'quote': add(`<blockquote>${b.paras.map((x) => `<p>${inline(x)}</p>`).join('')}</blockquote>`); return;
       case 'facts': add(`<dl>${b.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${inline(v)}</dd>`).join('')}</dl>`); return;
       case 'image': {
         const name = await picture(b.file);

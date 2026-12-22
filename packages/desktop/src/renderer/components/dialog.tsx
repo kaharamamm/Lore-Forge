@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { trapTab } from './confirm.tsx';
 
 /** Modal shell shared by the library dialogs: Escape and a click outside close it; Tab stays inside. */
 export function Dialog({ title, onClose, children, footer, class: extra }: { title: string; onClose: () => void; children: preact.ComponentChildren; footer?: preact.ComponentChildren; class?: string }) {
   const box = useRef<HTMLElement>(null);
-  useEffect(() => {
+  // From the moment it shows: an effect after the paint would miss a key pressed right away on a busy computer.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

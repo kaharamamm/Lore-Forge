@@ -5,7 +5,7 @@
  * still starts afresh. No Electron, so it is tested by itself (test/json-file.test.ts).
  */
 import { readFile } from 'node:fs/promises';
-import { writeWhole } from './history.ts';
+import { writeWhole } from '@lore-forge/core/node';
 
 const backupOf = (file: string): string => `${file}.bak`;
 

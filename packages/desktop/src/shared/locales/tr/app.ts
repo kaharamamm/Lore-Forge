@@ -9,6 +9,9 @@ export const APP: Readonly<Record<string, string>> = {
 
   // app.tsx: toasts
   'Another program changed “{name}” just now, so it was not deleted. Look at it again first.': 'Başka bir program “{name}” dosyasını az önce değiştirdi, bu yüzden silinmedi. Önce yeniden bakın.',
+  'Another program’s version of “{name}”': '“{name}” için başka bir programın sürümü',
+  'Another program changed the same paragraph of “{name}”. Yours stays; the other one is in History.': 'Başka bir program “{name}” içindeki aynı paragrafı değiştirdi. Sizinki kaldı, diğeri Geçmiş’te.',
+  'Another program changed the same paragraph of “{name}”. Yours stays.': 'Başka bir program “{name}” içindeki aynı paragrafı değiştirdi. Sizinki kaldı.',
   'History has no copy of it.': 'Geçmişte bir kopyası yok.',
   'Something new has its place now. The deleted one is in History.': 'Yerinde artık yeni bir şey var. Silinen, Geçmiş bölümünde duruyor.',
   'Some changes could not be saved first, so nothing was exported. Try again in a moment.': 'Bazı değişiklikler önce kaydedilemedi, bu yüzden hiçbir şey dışa aktarılmadı. Birazdan yeniden deneyin.',

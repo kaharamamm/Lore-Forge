@@ -57,7 +57,7 @@ Characters, places, events, maps and chapters in one app, on your own computer. 
 
 <img src="docs/media/lore-forge-export-v1.3.0.jpg" alt="The cover and first chapter of an exported Story Book, with Save PDF, Word, EPUB and audiobook" width="100%">
 
-**From idea to finished book.** Save a typeset Story Book as PDF, Word or EPUB, with trim sizes, margins, fonts, drop caps, a copyright page and your cover. Or save a World Codex, the reference book of your world.
+**From idea to finished book.** Save a typeset Story Book as PDF, Word or EPUB, with trim sizes, margins, fonts, drop caps, quotes, numbered lists, a copyright page and your cover. Or save a World Codex, the reference book of your world.
 
 ### And for game makers
 
@@ -70,7 +70,9 @@ Your worlds live in your own folders as Markdown with YAML, so they work with gi
 
 The pictures show the sample world Camelamamm in a copy of the app's own library. The contradiction, the chapter plans and Mrs Quince were added for them.
 
-The app speaks English and Turkish (**Settings → Language**, with the flags) and checks your spelling in both. Every change to an entry can be undone with Ctrl+Z, and **History** keeps earlier versions of the whole book, ready to put back.
+The app speaks English and Turkish (**Settings → Language**, with the flags) and checks your spelling in both. Every change to an entry can be undone with Ctrl+Z, a deleted entry or chapter comes back with **Undo**, and **History** keeps earlier versions of the whole book, ready to put back.
+
+Write in the same chapter as an AI app or a text editor: Lore-Forge puts both versions together paragraph by paragraph. If you both changed the same paragraph, yours stays and the other one is in **History**.
 
 More in the [user guide](docs/USER-GUIDE.md).
 
@@ -212,4 +214,4 @@ Lore-Forge is free to download and use, for any purpose, under the [MCVC Games L
 - React Flow (MIT), d3 (ISC), Preact (MIT), PDFKit (MIT), auto-animate (MIT), three.js (MIT, the 3D model viewer), electron-updater (MIT), the MCP TypeScript SDK and zod (MIT, the server for AI apps), fflate (MIT, Word files and shared book files).
 - Built-in voices: Kokoro-82M by hexgrad (Apache 2.0) run with ONNX Runtime (MIT); pronunciation from the Misaki dictionaries by hexgrad (Apache 2.0) and the letter-to-sound rules of NRL Report 7948 as written for HeadTTS by Mika Suominen (MIT).
 
-The app lists the same credits under **About** in the library.
+**About** in the library has the licence, the contact and every open-source part with its full licence text.

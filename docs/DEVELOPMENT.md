@@ -69,6 +69,7 @@ packages/
   desktop/
     src/main/main.ts           Electron main process and IPC handlers
     src/main/watch.ts          watches the open world and the library for changes from outside
+    src/main/write-checked.ts  core's checked save, told of the app's own writes
     src/main/ai.ts             Connect AI: AI app settings and the picture service
     src/main/ask.ts            Ask AI: runs Claude Code or Codex, asks them for their models (ask-ai/models.json)
     src/main/own-presets.ts    the user's own writing and picture styles and book starts (own-presets.json)
@@ -92,7 +93,7 @@ docs/
 ### Prerequisites
 
 - Node.js 22.18 or newer (Node 24 recommended, see `.nvmrc`)
-- npm 11 (it asks to approve install scripts; the approved ones, `esbuild`, `electron` and `electron-winstaller`, are listed under `allowScripts` in `package.json`)
+- npm 11 (it asks to approve install scripts; the approved ones, `esbuild` and `electron-winstaller`, are listed under `allowScripts` in `package.json`)
 - git
 
 ```bash
@@ -105,7 +106,7 @@ nvm install 24 && nvm use 24
 ### Commands
 
 ```bash
-npm install                 # dependencies and the Electron binary
+npm install                 # dependencies (Electron fetches its binary on its first start)
 npm run dev                 # build and start the desktop app
 npm test                    # all unit, rule, schema, PDF and CLI tests
 npm run typecheck           # TypeScript across all packages and the tests
@@ -184,11 +185,13 @@ Each builds every package first, then runs electron-builder with `--publish neve
 | macOS | disk image, signed ad hoc (no Apple Developer certificate), hardened runtime off |
 | Linux | `.deb` (its installer adds an AppArmor profile on Ubuntu 24+, so the sandbox stays on) and AppImage (category Office, with a desktop entry, executable `lore-forge`) |
 | Bundled resources | the sample world `worlds/camelamamm` (read-only), the DejaVu fonts and their licence |
-| Electron | pinned to an exact version (`45.1.0`), which electron-builder requires |
+| Electron | pinned to an exact version (`45.8.2`), which electron-builder requires |
 
 Only the sample world is packaged; other folders in `worlds/` stay private.
 
 The app's code is bundled by `build.mjs`, so the package needs only the libraries that stay outside the bundle. `packages/desktop/package.json` lists just those as `dependencies` (electron-updater, pdfkit, onnxruntime-node); everything else is a `devDependency`, which electron-builder leaves out. Add a new library as a `devDependency` unless it is marked `external` in `build.mjs`. Source maps are not packaged.
+
+The build writes `dist/THIRD-PARTY-NOTICES.txt` (`scripts/notices.mjs`): every package esbuild put into a bundle, the ones left outside it, the fonts, the voices and Electron, each with its licence text. A package that ships no licence file has its text in `packages/desktop/licences/`; a part without any text stops the build.
 
 ### Releases
 
@@ -252,7 +255,7 @@ The builds are not code-signed. On Windows choose **More info → Run anyway**; 
 
 ### The Electron binary is missing
 
-If `npx electron --version` reports a missing binary, run `npm rebuild electron`.
+The `electron` package fetches its binary on its first start, so `npx electron --version` gets it. If that fails, run `npx install-electron`.
 
 ### Running Electron from a VS Code terminal
 

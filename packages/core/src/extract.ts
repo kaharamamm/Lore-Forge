@@ -522,8 +522,9 @@ export function sentences(text: string): Sentence[] {
   let from = 0;
   const push = (end: number) => {
     const raw = body.slice(from, end);
-    const lead = raw.length - raw.trimStart().length;
-    const text = raw.trim();
+    // The marks of a quoted line ("> ") are not part of its sentence.
+    const lead = /^\s*(?:>\s*)*/.exec(raw)![0].length;
+    const text = raw.slice(lead).trim();
     if (text) out.push({ text, start: from + lead });
     from = end;
   };
