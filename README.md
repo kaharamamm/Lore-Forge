@@ -194,7 +194,11 @@ npm run dev        # build and start the desktop app
 npm test
 ```
 
-Architecture, tests, packaging and releases: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Where the project stands and what comes next: [docs/PROJECT-STATE.md](docs/PROJECT-STATE.md).
+Architecture, tests, packaging and releases: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+## Continue the project
+
+**Start at [AGENTS.md](AGENTS.md)**, whether you are a person or an AI assistant. It has the current state, what comes next, the rules, where everything is and how to check a change. No earlier chat is needed. Decisions and open work: [docs/PROJECT-STATE.md](docs/PROJECT-STATE.md).
 
 ## Bug reports and ideas
 

@@ -1,6 +1,6 @@
 # Project state
 
-Where Lore-Forge stands and what comes next, so work can resume without earlier conversations. Updated 22 December 2026.
+Where Lore-Forge stands and what comes next, so work can resume without earlier conversations. Start at [AGENTS.md](../AGENTS.md) for the rules and where things are. Updated 22 December 2026.
 
 ## Now
 
